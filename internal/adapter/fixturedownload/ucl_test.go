@@ -108,6 +108,33 @@ func TestParseRecordsConferenceLeague(t *testing.T) {
 	}
 }
 
+func TestParseRecordsSuperLig(t *testing.T) {
+	feed := `[
+  {"MatchNumber":7,"RoundNumber":1,"DateUtc":"2026-08-14 18:30:00Z","Location":"Ali Sami Yen Spor Kompleksi",
+   "HomeTeam":"Galatasaray","AwayTeam":"Çorum","Group":null,
+   "HomeTeamScore":2,"AwayTeamScore":2,"Winner":"Draw"},
+  {"MatchNumber":28,"RoundNumber":4,"DateUtc":"2026-09-05 18:00:00Z","Location":"Şükrü Saracoğlu",
+   "HomeTeam":"Fenerbahçe","AwayTeam":"Trabzonspor","Group":null,
+   "HomeTeamScore":null,"AwayTeamScore":null,"Winner":""}
+]`
+	matches, err := ParseRecords([]byte(feed), model.OrganizationSuperLig, "super-lig-2026", "2026-2027")
+	if err != nil {
+		t.Fatalf("ParseRecords: %v", err)
+	}
+	if matches[0].Status != model.StatusCompleted {
+		t.Errorf("draw status = %q, want completed", matches[0].Status)
+	}
+	if matches[0].Organization != model.OrganizationSuperLig || matches[0].ID != "fixturedownload-super-lig-2026-7" {
+		t.Errorf("identity: %+v", matches[0])
+	}
+	if matches[1].Status != model.StatusScheduled {
+		t.Errorf("future status = %q, want scheduled", matches[1].Status)
+	}
+	if matches[1].Away.ID != "trabzonspor" {
+		t.Errorf("away ID = %q", matches[1].Away.ID)
+	}
+}
+
 func TestNewDefaultsToPremierLeague(t *testing.T) {
 	a := New(Config{})
 	if a.OrganizationID() != model.OrganizationPremierLeague {

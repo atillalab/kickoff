@@ -99,6 +99,7 @@ ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpo
 - [x] Mevcut Premier League davranışının korunduğunu testlerle doğrula.
 - [x] UEFA Avrupa Ligi'ni aynı yapıyla ekle (`europa-league-2026`, 144 kayıt, lig aşaması, 2026-09-16..2027-01-28).
 - [x] UEFA Konferans Ligi'ni aynı yapıyla ekle (`conference-league-2026`, 108 kayıt, lig aşaması, 2026-10-15..2026-12-17).
+- [x] Süper Lig'i aynı yapıyla ekle (`super-lig-2026`, 306 kayıt, 34 tur x 9, 2026-08-14..2027-05-22).
 
 ## Daha sonra
 

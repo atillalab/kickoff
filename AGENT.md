@@ -11,6 +11,7 @@ kickoff sync --league premier-league
 kickoff sync --league champions-league   # each league has its own cache file
 kickoff sync --league europa-league
 kickoff sync --league conference-league
+kickoff sync --league super-lig
 kickoff matches --today --json
 kickoff matches --league champions-league --days 7 --timezone Europe/Istanbul --json
 kickoff next --team Arsenal --json

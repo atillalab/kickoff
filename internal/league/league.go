@@ -56,6 +56,15 @@ func Supported() []League {
 			Season:     "2026-2027",
 		},
 		{
+			ID:   model.OrganizationSuperLig,
+			Name: "Süper Lig",
+			// Verified 2026-09-04: 306 records, 34 rounds x 9,
+			// 2026-08-14..2027-05-22, all Group null.
+			FeedURL:    "https://fixturedownload.com/feed/json/super-lig-2026",
+			SeasonSlug: "super-lig-2026",
+			Season:     "2026-2027",
+		},
+		{
 			ID:         model.OrganizationPremierLeague,
 			Name:       "Premier League",
 			FeedURL:    "https://fixturedownload.com/feed/json/epl-2026",

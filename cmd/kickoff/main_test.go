@@ -152,7 +152,7 @@ func TestNextSuccessAndUnknownTeam(t *testing.T) {
 
 func TestUsageErrorsExit2(t *testing.T) {
 	cases := [][]string{
-		{"matches", "--league", "super-lig"},
+		{"matches", "--league", "la-liga"},
 		{"matches", "--days", "0"},
 		{"matches", "--today", "--days", "3"},
 		{"matches", "--timezone", "Mars/Olympus"},
@@ -225,8 +225,8 @@ func TestLeaguesJSON(t *testing.T) {
 	}
 	doc := decodeJSON(t, out)
 	orgs, _ := doc["organizations"].([]any)
-	if len(orgs) != 4 {
-		t.Errorf("want 4 organizations: %v", doc)
+	if len(orgs) != 5 {
+		t.Errorf("want 5 organizations: %v", doc)
 	}
 }
 
