@@ -79,6 +79,7 @@ Common options:
 
 matches options:
   --today            today's matches in --timezone (same as --days 1)
+  --tomorrow         tomorrow's matches in --timezone
   --days N           N calendar days starting today in --timezone (default 1)
 
 next options:
@@ -325,6 +326,7 @@ func (c *CLI) runMatches(args []string) int {
 	leagueFlag := fs.String("league", string(model.DefaultOrganization), "organization id")
 	tzFlag := fs.String("timezone", model.DefaultTimezone, "IANA timezone")
 	todayFlag := fs.Bool("today", false, "today's matches")
+	tomorrowFlag := fs.Bool("tomorrow", false, "tomorrow's matches")
 	daysFlag := fs.Int("days", -1, "calendar days starting today")
 	jsonFlag := fs.Bool("json", false, "JSON output")
 	cacheDir := fs.String("cache-dir", c.CacheDir, "cache directory")
@@ -346,12 +348,23 @@ func (c *CLI) runMatches(args []string) int {
 		return exitUsage
 	}
 	days := 1
-	if *todayFlag && *daysFlag >= 0 {
-		fmt.Fprintf(c.Err, "kickoff matches: --today and --days are mutually exclusive\n")
+	tomorrow := false
+	set := 0
+	if *todayFlag {
+		set++
+	}
+	if *tomorrowFlag {
+		set++
+	}
+	if *daysFlag >= 0 {
+		set++
+	}
+	if set > 1 {
+		fmt.Fprintf(c.Err, "kickoff matches: --today, --tomorrow and --days are mutually exclusive\n")
 		return exitUsage
 	}
-	if *todayFlag {
-		days = 1
+	if *tomorrowFlag {
+		tomorrow = true
 	} else if *daysFlag >= 0 {
 		days = *daysFlag
 	}
@@ -365,9 +378,15 @@ func (c *CLI) runMatches(args []string) int {
 	if err != nil || !ok {
 		return c.noCache("matches", league, *tzFlag, *jsonFlag, err)
 	}
-	start, end := query.DayWindow(now, loc, days)
+	var start, end time.Time
+	if tomorrow {
+		start, end = query.SingleDayWindow(now, loc, 1)
+		days = 1
+	} else {
+		start, end = query.DayWindow(now, loc, days)
+	}
 	filtered := query.InRange(query.ForLeague(snap.Matches, league), start, end)
-	filters := output.Filters{League: string(league), Timezone: *tzFlag, Days: &days}
+	filters := output.Filters{League: string(league), Timezone: *tzFlag, Days: &days, Tomorrow: tomorrow}
 	if *jsonFlag {
 		c.printEnvelope("matches", filtered, filters, snap, *tzFlag, now)
 		return exitOK

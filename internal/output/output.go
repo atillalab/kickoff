@@ -21,6 +21,9 @@ type Filters struct {
 	Timezone string `json:"timezone,omitempty"`
 	Days     *int   `json:"days,omitempty"`
 	Team     string `json:"team,omitempty"`
+	// Tomorrow marks a --tomorrow query (single day after today);
+	// Days is 1 in that case.
+	Tomorrow bool `json:"tomorrow,omitempty"`
 }
 
 // SourceInfo reports provenance for agent consumers.

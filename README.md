@@ -39,6 +39,7 @@ kickoff sync --league europa-league
 kickoff sync --league conference-league
 kickoff sync --league super-lig
 kickoff matches --today
+kickoff matches --tomorrow
 kickoff matches --league champions-league --days 7
 kickoff matches --days 7 --timezone Europe/Istanbul
 kickoff next --team Arsenal

@@ -36,9 +36,20 @@ func DayWindow(now time.Time, loc *time.Location, days int) (start, end time.Tim
 	if days < 1 {
 		days = 1
 	}
-	local := now.In(loc)
-	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	midnight := localMidnight(now, loc)
 	return midnight.UTC(), midnight.AddDate(0, 0, days).UTC()
+}
+
+// SingleDayWindow returns [start, end) UTC instants covering the single
+// calendar day offset days after today in loc. --tomorrow is offset=1.
+func SingleDayWindow(now time.Time, loc *time.Location, offset int) (start, end time.Time) {
+	midnight := localMidnight(now, loc).AddDate(0, 0, offset)
+	return midnight.UTC(), midnight.AddDate(0, 0, 1).UTC()
+}
+
+func localMidnight(now time.Time, loc *time.Location) time.Time {
+	local := now.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 }
 
 // ForLeague returns matches belonging to the organization.

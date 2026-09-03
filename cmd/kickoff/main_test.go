@@ -111,6 +111,28 @@ func TestMatchesTodayTable(t *testing.T) {
 	}
 }
 
+func TestMatchesTomorrow(t *testing.T) {
+	c, out, _ := newTestCLI(t, testFeed)
+	seedCache(t, c)
+	out.Reset()
+	// Clock: Sep 4 12:00 UTC. testFeed has matches Sep 4 (x1) and Sep 5 (x1).
+	if code := c.Run([]string{"matches", "--tomorrow", "--json"}); code != 0 {
+		t.Fatalf("exit=%d", code)
+	}
+	doc := decodeJSON(t, out)
+	matches, _ := doc["matches"].([]any)
+	if len(matches) != 1 {
+		t.Fatalf("want 1 tomorrow match, got %d", len(matches))
+	}
+	m := matches[0].(map[string]any)
+	if m["home"].(map[string]any)["name"] != "Hull" {
+		t.Errorf("tomorrow match should be Hull home game: %v", m)
+	}
+	if doc["filters"].(map[string]any)["tomorrow"] != true {
+		t.Errorf("filters should mark tomorrow: %v", doc["filters"])
+	}
+}
+
 func TestMatchesNoCacheExit1WithJSONEnvelope(t *testing.T) {
 	c, out, errBuf := newTestCLI(t, testFeed)
 	code := c.Run([]string{"matches", "--json"})
@@ -155,6 +177,8 @@ func TestUsageErrorsExit2(t *testing.T) {
 		{"matches", "--league", "la-liga"},
 		{"matches", "--days", "0"},
 		{"matches", "--today", "--days", "3"},
+		{"matches", "--tomorrow", "--days", "3"},
+		{"matches", "--today", "--tomorrow"},
 		{"matches", "--timezone", "Mars/Olympus"},
 		{"next"},
 		{"bogus"},

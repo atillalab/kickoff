@@ -38,6 +38,26 @@ func TestDayWindowTodayIstanbul(t *testing.T) {
 	}
 }
 
+func TestSingleDayWindowTomorrow(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Istanbul")
+	if err != nil {
+		t.Skip("tzdata missing")
+	}
+	// 2026-09-04 15:00 +03:00; tomorrow is Sep 5 local.
+	now := time.Date(2026, 9, 4, 15, 0, 0, 0, loc)
+	start, end := SingleDayWindow(now, loc, 1)
+	wantStart := time.Date(2026, 9, 4, 21, 0, 0, 0, time.UTC)
+	if !start.Equal(wantStart) || !end.Equal(wantStart.Add(24*time.Hour)) {
+		t.Errorf("tomorrow window = %v..%v, want %v..+24h", start, end, wantStart)
+	}
+	// Consistency: offset 0 equals DayWindow(..., 1).
+	s0, e0 := SingleDayWindow(now, loc, 0)
+	s1, e1 := DayWindow(now, loc, 1)
+	if !s0.Equal(s1) || !e0.Equal(e1) {
+		t.Errorf("offset 0 (%v..%v) != today (%v..%v)", s0, e0, s1, e1)
+	}
+}
+
 func TestInRangeExcludesUnknownTime(t *testing.T) {
 	start := time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC)
 	end := start.Add(24 * time.Hour)
