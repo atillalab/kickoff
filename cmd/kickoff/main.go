@@ -19,6 +19,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"time"
@@ -32,13 +33,30 @@ import (
 )
 
 const (
-	// Version is overridden at release time via -ldflags.
-	Version = "v0.0.0-dev"
-
 	exitOK    = 0
 	exitData  = 1
 	exitUsage = 2
 )
+
+// Version is the release version, set at build time via
+// -ldflags "-X main.Version=...". It defaults to a dev placeholder;
+// version() below also picks up the module version stamped by
+// `go install pkg@version` when no ldflags value was given.
+var Version = "v0.0.0-dev"
+
+// version reports the build version: the -ldflags value when set,
+// else the module version from the build info, else the dev placeholder.
+func version() string {
+	if Version != "v0.0.0-dev" {
+		return Version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		if v := info.Main.Version; v != "" && v != "(devel)" {
+			return v
+		}
+	}
+	return Version
+}
 
 const usage = `kickoff - football fixtures from multiple sources
 
@@ -114,7 +132,7 @@ func (c *CLI) Run(args []string) int {
 		fmt.Fprint(c.Out, usage)
 		return exitOK
 	case "-V", "--version", "version":
-		fmt.Fprintln(c.Out, "kickoff "+Version)
+		fmt.Fprintln(c.Out, "kickoff "+version())
 		return exitOK
 	case "sync":
 		return c.runSync(args[1:])
