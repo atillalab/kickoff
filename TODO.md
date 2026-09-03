@@ -97,6 +97,7 @@ ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpo
 - [x] `leagues` / `sync --league champions-league` / `matches --league champions-league` / `next --league champions-league --team Galatasaray` kullanımlarını ve `--json` çıktılarını destekle.
 - [x] Ön eleme ve eleme turlarının beslemede olmadığını doğrula; kapsamı README'ye yaz (yalnızca lig aşaması).
 - [x] Mevcut Premier League davranışının korunduğunu testlerle doğrula.
+- [x] UEFA Avrupa Ligi'ni aynı yapıyla ekle (`europa-league-2026`, 144 kayıt, lig aşaması, 2026-09-16..2027-01-28).
 
 ## Daha sonra
 

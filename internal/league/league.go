@@ -38,6 +38,15 @@ func Supported() []League {
 			Season:     "2026-2027",
 		},
 		{
+			ID:   model.OrganizationEuropaLeague,
+			Name: "UEFA Europa League",
+			// Verified 2026-09-04: 144 records, league phase only
+			// (8 rounds x 18, 2026-09-16..2027-01-28), all Group null.
+			FeedURL:    "https://fixturedownload.com/feed/json/europa-league-2026",
+			SeasonSlug: "europa-league-2026",
+			Season:     "2026-2027",
+		},
+		{
 			ID:         model.OrganizationPremierLeague,
 			Name:       "Premier League",
 			FeedURL:    "https://fixturedownload.com/feed/json/epl-2026",

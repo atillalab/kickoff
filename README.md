@@ -4,9 +4,10 @@ Farklı kaynaklardan futbol fikstürlerini toplayan, CLI ve AI agent’larla sor
 
 ## Durum
 
-`v0.1.0` çalışır durumda: Premier League ve UEFA Şampiyonlar Ligi
-(Fixture Download JSON), organizasyon/sezon bazında yerel JSON önbelleği,
-`sync`/`matches`/`next`/`leagues` komutları, tablo ve `--json` çıktıları.
+`v0.1.0` çalışır durumda: Premier League, UEFA Şampiyonlar Ligi ve
+UEFA Avrupa Ligi (Fixture Download JSON), organizasyon/sezon bazında
+yerel JSON önbelleği, `sync`/`matches`/`next`/`leagues` komutları,
+tablo ve `--json` çıktıları.
 
 ## İlk sürüm
 
@@ -33,6 +34,7 @@ go install github.com/atillalab/kickoff/cmd/kickoff@v0.1.0
 ```bash
 kickoff sync --league premier-league
 kickoff sync --league champions-league
+kickoff sync --league europa-league
 kickoff matches --today
 kickoff matches --league champions-league --days 7
 kickoff matches --days 7 --timezone Europe/Istanbul
@@ -43,7 +45,8 @@ kickoff leagues
 ```
 
 Her ligin önbelleği ayrı dosyadadır (`epl-2026.json`,
-`champions-league-2026.json`); her lig için ayrı `sync` gerekir.
+`champions-league-2026.json`, `europa-league-2026.json`); her lig için
+ayrı `sync` gerekir.
 Varsayılan organizasyon Premier League, varsayılan saat dilimi
 `Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
 yedi takvim gününü kapsar. Çıkış kodları: `0` başarı (boş sonuç dahil),
@@ -61,6 +64,10 @@ alanlarına bakın; ayrıntılar `AGENT.md`).
   (2026/27, 380 maç).
 - UEFA Şampiyonlar Ligi:
   `https://fixturedownload.com/feed/json/champions-league-2026`
+  (2026/27, 144 maç; yalnızca lig aşaması — 8 tur x 18.
+  Ön eleme ve eleme turları bu beslemede yoktur).
+- UEFA Avrupa Ligi:
+  `https://fixturedownload.com/feed/json/europa-league-2026`
   (2026/27, 144 maç; yalnızca lig aşaması — 8 tur x 18.
   Ön eleme ve eleme turları bu beslemede yoktur).
 Tarih biçimi UTC (`2006-01-02 15:04:05Z`), günlük güncellenir, şema

@@ -6,10 +6,10 @@ import (
 	"github.com/atillalab/kickoff/internal/model"
 )
 
-func TestSupportedHasBothLeagues(t *testing.T) {
+func TestSupportedHasAllLeagues(t *testing.T) {
 	ls := Supported()
-	if len(ls) != 2 {
-		t.Fatalf("got %d leagues, want 2", len(ls))
+	if len(ls) != 3 {
+		t.Fatalf("got %d leagues, want 3", len(ls))
 	}
 	ucl, err := ByID(model.OrganizationChampionsLeague)
 	if err != nil {
@@ -27,6 +27,16 @@ func TestSupportedHasBothLeagues(t *testing.T) {
 	}
 	if pl.SeasonSlug != "epl-2026" {
 		t.Errorf("PL slug: %q", pl.SeasonSlug)
+	}
+	el, err := ByID(model.OrganizationEuropaLeague)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if el.Name != "UEFA Europa League" || el.SeasonSlug != "europa-league-2026" || el.Season != "2026-2027" {
+		t.Errorf("unexpected EL config: %+v", el)
+	}
+	if el.FeedURL != "https://fixturedownload.com/feed/json/europa-league-2026" {
+		t.Errorf("EL feed: %q", el.FeedURL)
 	}
 }
 

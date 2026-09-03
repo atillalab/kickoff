@@ -68,6 +68,26 @@ func TestIDsDoNotCollideAcrossFeeds(t *testing.T) {
 	}
 }
 
+func TestParseRecordsEuropaLeague(t *testing.T) {
+	feed := `[{"MatchNumber":73,"RoundNumber":1,"DateUtc":"2026-09-16 16:45:00Z","Location":"GSP",
+   "HomeTeam":"Omonia","AwayTeam":"Celta","Group":null,
+   "HomeTeamScore":null,"AwayTeamScore":null,"Winner":""}]`
+	matches, err := ParseRecords([]byte(feed), model.OrganizationEuropaLeague, "europa-league-2026", "2026-2027")
+	if err != nil {
+		t.Fatalf("ParseRecords: %v", err)
+	}
+	m := matches[0]
+	if m.Organization != model.OrganizationEuropaLeague {
+		t.Errorf("org = %q", m.Organization)
+	}
+	if m.ID != "fixturedownload-europa-league-2026-73" {
+		t.Errorf("id = %q", m.ID)
+	}
+	if m.Status != model.StatusScheduled {
+		t.Errorf("status = %q, want scheduled", m.Status)
+	}
+}
+
 func TestNewDefaultsToPremierLeague(t *testing.T) {
 	a := New(Config{})
 	if a.OrganizationID() != model.OrganizationPremierLeague {

@@ -225,8 +225,8 @@ func TestLeaguesJSON(t *testing.T) {
 	}
 	doc := decodeJSON(t, out)
 	orgs, _ := doc["organizations"].([]any)
-	if len(orgs) != 2 {
-		t.Errorf("want 2 organizations: %v", doc)
+	if len(orgs) != 3 {
+		t.Errorf("want 3 organizations: %v", doc)
 	}
 }
 
