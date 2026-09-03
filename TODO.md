@@ -8,6 +8,13 @@ Amaç: Farklı kaynaklardan futbol fikstürlerini ortak bir modele dönüştürm
 
 README, MIT LICENSE, go.mod ve .gitignore yerel hazırlık paketinde oluşturuldu. Proje `/Users/atilla/Documents/1_Projects/kickoff` konumuna yerleştirildi; GitHub reposu, açıklama/konular ve profil bağlantısı oluşturuldu. Profil README hedefi `atillalab/atillalab` reposundaki `README.md` olarak doğrulandı. CLI kodu henüz yoktur.
 
+## Sürüm durumu — 2026-09-04
+
+`v0.1.0` tamamlandı: §2–§7 kapatıldı. Canlı besleme (`epl-2026`, 380 maç)
+ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpool),
+`next --team Arsenal` (Arsenal–Chelsea, 2026-09-06). `go test ./...`,
+`go vet`, CI ve `go install` doğrulandı.
+
 ## 1. GitHub ve proje kurulumu
 
 - [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.
@@ -22,63 +29,63 @@ README, MIT LICENSE, go.mod ve .gitignore yerel hazırlık paketinde oluşturuld
 
 ## 2. Go uygulama yapısı
 
-- [ ] CLI giriş noktasını `cmd/kickoff` altında oluştur.
-- [ ] Kaynak adaptörü, ortak model, depolama ve sorgu kodunu CLI'dan ayrı paketlere ayır.
-- [ ] Kaynak bağımsız maç modelini tanımla: maç kimliği, kaynak kimliği, organizasyon, sezon, ev/deplasman takımları, başlangıç zamanı ve durum.
-- [ ] Kaynak adresi, son başarılı kontrol ve son deneme sonucunu sakla.
-- [ ] Belirsiz başlangıç zamanı ve bilinmeyen maç durumu için açık değerler tanımla; kaynakta olmayan bilgiyi uydurma.
-- [ ] Takım adlarını ve kimliklerini sorgularda tutarlı şekilde eşleştir.
+- [x] CLI giriş noktasını `cmd/kickoff` altında oluştur.
+- [x] Kaynak adaptörü, ortak model, depolama ve sorgu kodunu CLI'dan ayrı paketlere ayır.
+- [x] Kaynak bağımsız maç modelini tanımla: maç kimliği, kaynak kimliği, organizasyon, sezon, ev/deplasman takımları, başlangıç zamanı ve durum.
+- [x] Kaynak adresi, son başarılı kontrol ve son deneme sonucunu sakla.
+- [x] Belirsiz başlangıç zamanı ve bilinmeyen maç durumu için açık değerler tanımla; kaynakta olmayan bilgiyi uydurma.
+- [x] Takım adlarını ve kimliklerini sorgularda tutarlı şekilde eşleştir.
 
 ## 3. Premier League veri adaptörü
 
-- [ ] Fixture Download sezon sayfasındaki doğrudan JSON bağlantısını doğrula.
-- [ ] Otomatik kullanım koşullarını, veri alanlarını ve saat dilimi biçimini kontrol et.
-- [ ] Kaynak adresini ve sezonu yapılandırılabilir tut; kodun farklı yerlerine sabitleme.
-- [ ] HTTP zaman aşımı, durum kodu kontrolü ve JSON doğrulaması ekle.
-- [ ] Kaynak kayıtlarını ortak maç modeline dönüştür.
-- [ ] Kaynağın maç kimliği davranışını doğrula; saat değişikliğinde aynı maçı koruyacak kimlik stratejisini belirle.
-- [ ] Erteleme, iptal ve saat değişikliğinin kaynakta nasıl temsil edildiğini incele; desteklenmeyen bilgileri belgeleyerek sınırları açıkla.
+- [x] Fixture Download sezon sayfasındaki doğrudan JSON bağlantısını doğrula.
+- [x] Otomatik kullanım koşullarını, veri alanlarını ve saat dilimi biçimini kontrol et.
+- [x] Kaynak adresini ve sezonu yapılandırılabilir tut; kodun farklı yerlerine sabitleme.
+- [x] HTTP zaman aşımı, durum kodu kontrolü ve JSON doğrulaması ekle.
+- [x] Kaynak kayıtlarını ortak maç modeline dönüştür.
+- [x] Kaynağın maç kimliği davranışını doğrula; saat değişikliğinde aynı maçı koruyacak kimlik stratejisini belirle.
+- [x] Erteleme, iptal ve saat değişikliğinin kaynakta nasıl temsil edildiğini incele; desteklenmeyen bilgileri belgeleyerek sınırları açıkla.
 
 ## 4. Yerel depolama ve güncelleme
 
-- [ ] Normalize edilmiş maçları kullanıcıya ait bir önbellek dizininde JSON olarak sakla.
-- [ ] Başarılı güncellemeyi atomik yaz; yarım veya bozuk dosyanın mevcut verinin üzerine geçmesini önle.
-- [ ] Ağ veya ayrıştırma hatasında son başarılı veriyi koru.
-- [ ] Geçerli boş veri, eksik veri ve başarısız güncellemeyi birbirinden ayır.
-- [ ] Verinin yaşını hesapla ve eski veri durumunu çıktıda belirt.
-- [ ] macOS `launchd` ile günde bir kez `kickoff sync` çalıştırma örneğini belgele.
+- [x] Normalize edilmiş maçları kullanıcıya ait bir önbellek dizininde JSON olarak sakla.
+- [x] Başarılı güncellemeyi atomik yaz; yarım veya bozuk dosyanın mevcut verinin üzerine geçmesini önle.
+- [x] Ağ veya ayrıştırma hatasında son başarılı veriyi koru.
+- [x] Geçerli boş veri, eksik veri ve başarısız güncellemeyi birbirinden ayır.
+- [x] Verinin yaşını hesapla ve eski veri durumunu çıktıda belirt.
+- [x] macOS `launchd` ile günde bir kez `kickoff sync` çalıştırma örneğini belgele.
 
 ## 5. CLI komutları
 
-- [ ] `kickoff sync`: kaynağı çek ve önbelleği güncelle.
-- [ ] `kickoff matches --today`: bugünün maçlarını listele.
-- [ ] `kickoff matches --days 7`: bugünden itibaren yedi yerel takvim gününü listele.
-- [ ] `kickoff next --team Arsenal`: takımın sıradaki maçını göster.
-- [ ] `kickoff leagues`: desteklenen organizasyonları göster.
-- [ ] `--league premier-league` seçeneğini ekle; ilk sürümde lig belirtilmezse Premier League kullan.
-- [ ] Desteklenmeyen lig ve bulunamayan/belirsiz takım için açık hata üret.
-- [ ] `--timezone Europe/Istanbul` seçeneğini ekle; ilk sürüm varsayılanını ve tarih aralığı sınırlarını README'de belirt.
-- [ ] İnsan için okunabilir tablo çıktısı ekle.
-- [ ] `--help` ve `--version` ekle.
+- [x] `kickoff sync`: kaynağı çek ve önbelleği güncelle.
+- [x] `kickoff matches --today`: bugünün maçlarını listele.
+- [x] `kickoff matches --days 7`: bugünden itibaren yedi yerel takvim gününü listele.
+- [x] `kickoff next --team Arsenal`: takımın sıradaki maçını göster.
+- [x] `kickoff leagues`: desteklenen organizasyonları göster.
+- [x] `--league premier-league` seçeneğini ekle; ilk sürümde lig belirtilmezse Premier League kullan.
+- [x] Desteklenmeyen lig ve bulunamayan/belirsiz takım için açık hata üret.
+- [x] `--timezone Europe/Istanbul` seçeneğini ekle; ilk sürüm varsayılanını ve tarih aralığı sınırlarını README'de belirt.
+- [x] İnsan için okunabilir tablo çıktısı ekle.
+- [x] `--help` ve `--version` ekle.
 
 ## 6. AI agent ile kullanım
 
-- [ ] Sorgulara kararlı bir `--json` çıktı biçimi ekle; şema sürümünü belirt.
-- [ ] JSON yanıtına maçlar, uygulanan filtreler, saat dilimi, kaynak, son başarılı güncelleme ve veri güncelliği bilgisini ekle.
-- [ ] JSON modunda stdout'u yalnızca yapılandırılmış çıktı için kullan; tanılama mesajlarını stderr'e yaz.
-- [ ] Başarılı boş sonuç ile komut/veri hatalarını farklı çıkış kodlarıyla ayır ve belgeleyerek sabitle.
-- [ ] Agent için komut örnekleri ve “maç yok” / “veri yok veya eski” ayrımını anlatan kısa kullanım notu yaz.
-- [ ] “Bugün Premier League'de maç var mı?” ve “Arsenal'in sıradaki maçı ne zaman?” sorularını CLI çağrılarıyla uçtan uca dene.
+- [x] Sorgulara kararlı bir `--json` çıktı biçimi ekle; şema sürümünü belirt.
+- [x] JSON yanıtına maçlar, uygulanan filtreler, saat dilimi, kaynak, son başarılı güncelleme ve veri güncelliği bilgisini ekle.
+- [x] JSON modunda stdout'u yalnızca yapılandırılmış çıktı için kullan; tanılama mesajlarını stderr'e yaz.
+- [x] Başarılı boş sonuç ile komut/veri hatalarını farklı çıkış kodlarıyla ayır ve belgeleyerek sabitle.
+- [x] Agent için komut örnekleri ve “maç yok” / “veri yok veya eski” ayrımını anlatan kısa kullanım notu yaz.
+- [x] “Bugün Premier League'de maç var mı?” ve “Arsenal'in sıradaki maçı ne zaman?” sorularını CLI çağrılarıyla uçtan uca dene.
 
 ## 7. Doğrulama ve ilk sürüm
 
-- [ ] Örnek JSON ile adaptör dönüşümünü test et.
-- [ ] UTC/Türkiye gün sınırlarını, boş maç listesini ve saati belirsiz maçı test et.
-- [ ] Saat değişikliğinin mükerrer maç üretmediğini doğrula.
-- [ ] Ağ hatası ve bozuk JSON durumunda son başarılı önbelleğin korunduğunu test et.
-- [ ] `--json` çıktısının ayrıştırılabilir olduğunu ve hata çıkış kodlarını doğrula.
-- [ ] GitHub Actions üzerinde `go test ./...` ve derleme kontrolü ekle.
-- [ ] `go install github.com/atillalab/kickoff/cmd/kickoff@latest` kurulumunu doğrula ve belgele.
+- [x] Örnek JSON ile adaptör dönüşümünü test et.
+- [x] UTC/Türkiye gün sınırlarını, boş maç listesini ve saati belirsiz maçı test et.
+- [x] Saat değişikliğinin mükerrer maç üretmediğini doğrula.
+- [x] Ağ hatası ve bozuk JSON durumunda son başarılı önbelleğin korunduğunu test et.
+- [x] `--json` çıktısının ayrıştırılabilir olduğunu ve hata çıkış kodlarını doğrula.
+- [x] GitHub Actions üzerinde `go test ./...` ve derleme kontrolü ekle.
+- [x] `go install github.com/atillalab/kickoff/cmd/kickoff@latest` kurulumunu doğrula ve belgele.
 - [ ] İlk çalışan sürümü `v0.1.0` etiketiyle yayımla.
 
 ## Daha sonra

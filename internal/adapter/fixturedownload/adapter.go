@@ -1,0 +1,226 @@
+// Package fixturedownload adapts fixturedownload.com season JSON
+// into model.Match (TODO §3).
+//
+// Verified 2026-09-04:
+//   - Season page: https://fixturedownload.com/view/json/epl-2026
+//   - Raw feed: https://fixturedownload.com/feed/json/epl-2026
+//   - Payload: JSON array, 380 records for 2026/27, e.g.
+//     {"MatchNumber":1,"RoundNumber":1,"DateUtc":"2026-08-21 19:00:00Z",
+//     "Location":"Emirates Stadium","HomeTeam":"Arsenal",
+//     "AwayTeam":"Coventry","Group":null,
+//     "HomeTeamScore":3,"AwayTeamScore":0,"Winner":"Arsenal"}
+//   - DateUtc layout is "2006-01-02 15:04:05Z" (always UTC).
+//   - Scores null + Winner "" means not yet played.
+//   - Site notes: not live (updated ~daily), schema may change
+//     without notice.
+//
+// Terms (https://fixturedownload.com/terms, 2026-09-04): personal,
+// non-commercial use only; no redistribution/commercial exploit
+// without written permission. Third-party data is outside the
+// project license. Daily sync is the intended cadence.
+//
+// Limits documented from the observed schema:
+//   - No explicit postponed/cancelled flag; a reschedule appears as
+//     a changed DateUtc under the same MatchNumber. Identity is
+//     therefore derived from MatchNumber, not from teams+time, so a
+//     time change never creates a duplicate.
+//   - Past date with null scores is still reported as scheduled:
+//     the source gives no way to distinguish postponement.
+//   - Unparseable/missing DateUtc yields nil StartTime + StatusUnknown;
+//     nothing is invented (TODO §2).
+package fixturedownload
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/atillalab/kickoff/internal/model"
+)
+
+// Defaults keep the source address and season configurable in one
+// place (TODO §3); callers must not hard-code the URL elsewhere.
+const (
+	// DefaultSeasonSlug is the feed identifier inside the URL path.
+	DefaultSeasonSlug = "epl-2026"
+	// DefaultSeason is the normalized season label stored on matches.
+	DefaultSeason = "2026-2027"
+	// DefaultFeedURL is the exact upstream address for DefaultSeason.
+	DefaultFeedURL = "https://fixturedownload.com/feed/json/" + DefaultSeasonSlug
+	// DefaultTimeout bounds the upstream request (TODO §3).
+	DefaultTimeout = 15 * time.Second
+	// dateLayout matches "2026-08-21 19:00:00Z" (UTC).
+	dateLayout = "2006-01-02 15:04:05Z"
+)
+
+// Config parameterizes the adapter; zero value uses defaults.
+type Config struct {
+	// FeedURL is the exact JSON feed address.
+	FeedURL string
+	// SeasonSlug scopes stable IDs, e.g. "epl-2026".
+	SeasonSlug string
+	// Season is the normalized label stored on matches, e.g. "2026-2027".
+	Season string
+	// Client overrides the HTTP client (mainly for tests).
+	Client *http.Client
+	// Timeout bounds Fetch when Client has no timeout.
+	Timeout time.Duration
+}
+
+// Adapter implements adapter.Adapter for fixturedownload.com.
+type Adapter struct {
+	feedURL    string
+	seasonSlug string
+	season     string
+	client     *http.Client
+	timeout    time.Duration
+}
+
+// New returns an Adapter with defaults applied.
+func New(cfg Config) *Adapter {
+	timeout := cfg.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	feedURL := cfg.FeedURL
+	if feedURL == "" {
+		feedURL = DefaultFeedURL
+	}
+	slug := cfg.SeasonSlug
+	if slug == "" {
+		slug = DefaultSeasonSlug
+	}
+	season := cfg.Season
+	if season == "" {
+		season = DefaultSeason
+	}
+	client := cfg.Client
+	if client == nil {
+		client = &http.Client{Timeout: timeout}
+	}
+	return &Adapter{feedURL: feedURL, seasonSlug: slug, season: season, client: client, timeout: timeout}
+}
+
+// OrganizationID reports premier-league (first release scope).
+func (a *Adapter) OrganizationID() model.OrganizationID {
+	return model.OrganizationPremierLeague
+}
+
+// SourceURL returns the configured feed address.
+func (a *Adapter) SourceURL() string { return a.feedURL }
+
+// Season returns the normalized season label.
+func (a *Adapter) Season() string { return a.season }
+
+// record mirrors one upstream JSON object. Scores and Winner are
+// pointers/strings so null vs zero stays distinguishable.
+type record struct {
+	MatchNumber   int    `json:"MatchNumber"`
+	RoundNumber   int    `json:"RoundNumber"`
+	DateUtc       string `json:"DateUtc"`
+	Location      string `json:"Location"`
+	HomeTeam      string `json:"HomeTeam"`
+	AwayTeam      string `json:"AwayTeam"`
+	HomeTeamScore *int   `json:"HomeTeamScore"`
+	AwayTeamScore *int   `json:"AwayTeamScore"`
+	Winner        string `json:"Winner"`
+}
+
+// Fetch downloads, validates status/body and normalizes fixtures.
+func (a *Adapter) Fetch(ctx context.Context) ([]model.Match, error) {
+	if a.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, a.timeout)
+		defer cancel()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.feedURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("fixturedownload: build request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := a.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fixturedownload: fetch %s: %w", a.feedURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		return nil, fmt.Errorf("fixturedownload: fetch %s: unexpected status %d: %s", a.feedURL, resp.StatusCode, bytes.TrimSpace(body))
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, fmt.Errorf("fixturedownload: read body: %w", err)
+	}
+	return ParseRecords(body, a.seasonSlug, a.season)
+}
+
+// ParseRecords validates raw feed bytes and maps them to model.Match.
+// Exported for tests and for offline inspection of saved payloads.
+func ParseRecords(data []byte, seasonSlug, season string) ([]model.Match, error) {
+	var recs []record
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&recs); err != nil {
+		return nil, fmt.Errorf("fixturedownload: decode JSON: %w", err)
+	}
+	if len(recs) == 0 {
+		return nil, fmt.Errorf("fixturedownload: empty fixture list")
+	}
+	out := make([]model.Match, 0, len(recs))
+	for i := range recs {
+		m, err := convert(recs[i], seasonSlug, season)
+		if err != nil {
+			return nil, fmt.Errorf("fixturedownload: record %d: %w", i, err)
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+func convert(r record, seasonSlug, season string) (model.Match, error) {
+	if r.MatchNumber <= 0 {
+		return model.Match{}, fmt.Errorf("missing/invalid MatchNumber")
+	}
+	if r.HomeTeam == "" || r.AwayTeam == "" {
+		return model.Match{}, fmt.Errorf("missing team names")
+	}
+	sourceID := strconv.Itoa(r.MatchNumber)
+	m := model.Match{
+		// Stable across reschedules: slug + MatchNumber only, never
+		// teams or kickoff time (TODO §3, §7 duplicate check).
+		ID:           fmt.Sprintf("fixturedownload-%s-%s", seasonSlug, sourceID),
+		SourceID:     sourceID,
+		Organization: model.OrganizationPremierLeague,
+		Season:       season,
+		Home:         model.NewTeam(r.HomeTeam),
+		Away:         model.NewTeam(r.AwayTeam),
+		Status:       model.StatusUnknown,
+	}
+	if r.DateUtc != "" {
+		t, err := time.Parse(dateLayout, r.DateUtc)
+		if err != nil {
+			return model.Match{}, fmt.Errorf("invalid DateUtc %q", r.DateUtc)
+		}
+		utc := t.UTC()
+		m.StartTime = &utc
+	}
+	// Status derivation from observed fields only:
+	// scores present => completed; otherwise scheduled when a time
+	// exists, unknown when it does not.
+	switch {
+	case r.HomeTeamScore != nil && r.AwayTeamScore != nil:
+		m.Status = model.StatusCompleted
+	case m.StartTime != nil:
+		m.Status = model.StatusScheduled
+	default:
+		m.Status = model.StatusUnknown
+	}
+	if err := m.Validate(); err != nil {
+		return model.Match{}, err
+	}
+	return m, nil
+}

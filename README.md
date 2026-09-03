@@ -4,29 +4,31 @@ Farklı kaynaklardan futbol fikstürlerini toplayan, CLI ve AI agent’larla sor
 
 ## Durum
 
-Proje kurulum aşamasındadır. CLI henüz uygulanmadı; aşağıdaki komutlar planlanan arayüzü gösterir.
+`v0.1.0` çalışır durumda: Premier League (Fixture Download JSON),
+yerel JSON önbelleği, `sync`/`matches`/`next`/`leagues` komutları,
+tablo ve `--json` çıktıları.
 
 ## İlk sürüm
 
 - Premier League için Fixture Download JSON adaptörü.
-- Yerel JSON önbelleği ve günlük senkronizasyon.
+- Yerel JSON önbelleği ve günlük senkronizasyon (`kickoff sync`,
+  macOS `launchd` örneği: `docs/launchd/com.atillalab.kickoff.sync.plist`).
 - Bugünün, önümüzdeki günlerin ve bir takımın sıradaki maçları.
-- İnsanlar için tablo, AI agent’lar için JSON çıktı.
-- Kaynak ve son güncelleme bilgisinin korunması.
+- İnsanlar için tablo, AI agent’lar için JSON çıktı (`AGENT.md`).
+- Kaynak ve son güncelleme bilgisinin korunması; 30 saati aşan veri
+  `stale` olarak işaretlenir.
 
-CLI, adaptör, veri modeli, depolama ve sorgu katmanları ayrı tutulacak. Daha sonra farklı organizasyonlar, ICS/API adaptörleri ve web arayüzü eklenecek. İlk sürüm kendi içinde LLM çalıştırmayacak.
+CLI, adaptör (`internal/adapter`), veri modeli (`internal/model`),
+depolama (`internal/storage`) ve sorgu (`internal/query`) katmanları
+ayrıdır. İlk sürüm kendi içinde LLM çalıştırmaz.
 
 ## Kurulum
 
-Şu anda çalıştırılabilir sürüm yoktur. Go modülü `github.com/atillalab/kickoff` olarak tanımlanmıştır. CLI uygulandıktan sonra hedef kurulum komutu:
-
 ```bash
-go install github.com/atillalab/kickoff/cmd/kickoff@latest
+go install github.com/atillalab/kickoff/cmd/kickoff@v0.1.0
 ```
 
-Bu komut ilk CLI sürümü yayımlanmadan çalışmaz.
-
-## Planlanan kullanım
+## Kullanım
 
 ```bash
 kickoff sync --league premier-league
@@ -37,11 +39,25 @@ kickoff matches --today --json
 kickoff leagues
 ```
 
-İlk sürümde varsayılan organizasyon Premier League, varsayılan saat dilimi `Europe/Istanbul` olacak. `--days 7`, seçilen saat diliminde bugün dahil yedi takvim gününü kapsayacak. Maç bulunamaması ile verinin alınamaması ayrı sonuçlar olarak gösterilecek.
+Varsayılan organizasyon Premier League, varsayılan saat dilimi
+`Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
+yedi takvim gününü kapsar. Çıkış kodları: `0` başarı (boş sonuç dahil),
+`1` veri/çalışma hatası (önbellek yok, eşitleme başarısız, takım
+bulunamadı), `2` kullanım hatası. `--json` modunda stdout yalnızca
+JSON içerir; tanılama mesajları stderr’e gider. Maç bulunamaması ile
+verinin alınamaması ayrı sonuçlardır (`freshness.hasCache` / `stale`
+alanlarına bakın; ayrıntılar `AGENT.md`).
 
 ## Veri kaynağı
 
-İlk adaptör için [Fixture Download](https://fixturedownload.com/) planlanmaktadır. Doğrudan sezon JSON adresi, kullanım koşulları ve değişikliklerin güncellenme davranışı uygulama sırasında doğrulanmalıdır. Üçüncü taraf verileri proje lisansının kapsamına girmez.
+[Fixture Download](https://fixturedownload.com/) sezon beslemesi
+(`https://fixturedownload.com/feed/json/epl-2026`, 2026/27, 380 maç).
+Tarih biçimi UTC (`2006-01-02 15:04:05Z`), günlük güncellenir, şema
+önceden haber verilmeden değişebilir. Kullanım: kişisel ve ticari
+olmayan; yeniden dağıtım/yayım için yazılı izin gerekir
+([koşullar](https://fixturedownload.com/terms)). Üçüncü taraf verileri
+proje lisansının kapsamına girmez. Erteleme/iptal için açık alan yoktur;
+saat değişikliği aynı maç kimliğiyle yeni `startTime` olarak görünür.
 
 ## Yol haritası
 

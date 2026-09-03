@@ -1,0 +1,89 @@
+# Kickoff — AI agent usage
+
+Query path for agents: `kickoff <command> --json`. Stdout holds only the
+JSON document (`schemaVersion: 1`); diagnostics go to stderr. Never parse
+human table output.
+
+## Commands
+
+```bash
+kickoff sync --league premier-league
+kickoff matches --today --json
+kickoff matches --days 7 --timezone Europe/Istanbul --json
+kickoff next --team Arsenal --json
+kickoff leagues --json
+```
+
+Defaults: `--league premier-league`, `--timezone Europe/Istanbul`.
+`--days N` covers N calendar days in the given timezone, today included.
+
+## Envelope (matches / next)
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "matches",
+  "matches": [
+    {"id": "fixturedownload-epl-2026-27", "sourceId": "27",
+     "organization": "premier-league", "season": "2026-2027",
+     "home": {"id": "ipswich", "name": "Ipswich"},
+     "away": {"id": "liverpool", "name": "Liverpool"},
+     "startTime": "2026-09-04T19:00:00Z", "status": "scheduled"}
+  ],
+  "filters": {"league": "premier-league", "timezone": "Europe/Istanbul", "days": 7},
+  "timezone": "Europe/Istanbul",
+  "source": {"url": "https://fixturedownload.com/feed/json/epl-2026",
+             "season": "2026-2027", "lastSuccessfulCheck": "2026-09-04T00:00:00Z",
+             "lastAttemptAt": "2026-09-04T00:00:00Z", "lastAttemptError": ""},
+  "freshness": {"hasCache": true, "ageSeconds": 3600, "stale": false},
+  "generatedAt": "2026-09-04T00:01:00Z"
+}
+```
+
+`startTime` is absent when the source gives no determinate kickoff;
+`status` is then `"unknown"`. Never invent a time.
+
+## Exit codes and result meaning
+
+| Exit | Meaning | Example |
+| ---- | ------- | ------- |
+| 0 | success, `matches` may be `[]` | no match that day / no upcoming game |
+| 1 | data error, envelope still printed when possible | no cache, fetch failed, team not found |
+| 2 | usage error, no envelope | bad flag, unsupported league/timezone |
+
+Distinguish three states:
+
+- **No matches** — exit 0, `matches: []`, `freshness.hasCache: true`,
+  `stale: false`. Answer: "no match".
+- **No or stale data** — `hasCache: false`, or `stale: true`
+  (older than 30h), or non-empty `source.lastAttemptError`.
+  Answer: "data unavailable/stale", never "no match".
+- **Team not found** — exit 1, stderr names the team plus
+  "did you mean" hints.
+
+## Worked questions
+
+"Bugün Premier League'de maç var mı?"
+
+```bash
+kickoff matches --today --json
+# exit 0 + matches == []  -> no match today
+# exit 1 + hasCache false -> no data; suggest 'kickoff sync'
+```
+
+"Arsenal'in sıradaki maçı ne zaman?"
+
+```bash
+kickoff next --team Arsenal --json
+# exit 0 + one match -> report startTime + opponent
+# exit 0 + matches == [] -> team exists, no upcoming game scheduled
+# exit 1 -> team not found (see stderr); try the suggested spelling
+```
+
+## Notes
+
+- Team matching is case-insensitive (`"arsenal "` works).
+- Data: fixturedownload.com, personal non-commercial use, refreshed
+  ~daily via `kickoff sync`. Postponements/cancellations have no
+  explicit flag upstream; reschedules appear as changed `startTime`
+  under a stable `id`.
