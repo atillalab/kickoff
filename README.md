@@ -4,9 +4,9 @@ Farklı kaynaklardan futbol fikstürlerini toplayan, CLI ve AI agent’larla sor
 
 ## Durum
 
-`v0.1.0` çalışır durumda: Premier League (Fixture Download JSON),
-yerel JSON önbelleği, `sync`/`matches`/`next`/`leagues` komutları,
-tablo ve `--json` çıktıları.
+`v0.1.0` çalışır durumda: Premier League ve UEFA Şampiyonlar Ligi
+(Fixture Download JSON), organizasyon/sezon bazında yerel JSON önbelleği,
+`sync`/`matches`/`next`/`leagues` komutları, tablo ve `--json` çıktıları.
 
 ## İlk sürüm
 
@@ -32,13 +32,18 @@ go install github.com/atillalab/kickoff/cmd/kickoff@v0.1.0
 
 ```bash
 kickoff sync --league premier-league
+kickoff sync --league champions-league
 kickoff matches --today
+kickoff matches --league champions-league --days 7
 kickoff matches --days 7 --timezone Europe/Istanbul
 kickoff next --team Arsenal
+kickoff next --league champions-league --team Galatasaray
 kickoff matches --today --json
 kickoff leagues
 ```
 
+Her ligin önbelleği ayrı dosyadadır (`epl-2026.json`,
+`champions-league-2026.json`); her lig için ayrı `sync` gerekir.
 Varsayılan organizasyon Premier League, varsayılan saat dilimi
 `Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
 yedi takvim gününü kapsar. Çıkış kodları: `0` başarı (boş sonuç dahil),
@@ -48,10 +53,16 @@ JSON içerir; tanılama mesajları stderr’e gider. Maç bulunamaması ile
 verinin alınamaması ayrı sonuçlardır (`freshness.hasCache` / `stale`
 alanlarına bakın; ayrıntılar `AGENT.md`).
 
-## Veri kaynağı
+## Veri kaynakları
 
-[Fixture Download](https://fixturedownload.com/) sezon beslemesi
-(`https://fixturedownload.com/feed/json/epl-2026`, 2026/27, 380 maç).
+[Fixture Download](https://fixturedownload.com/) sezon beslemeleri:
+
+- Premier League: `https://fixturedownload.com/feed/json/epl-2026`
+  (2026/27, 380 maç).
+- UEFA Şampiyonlar Ligi:
+  `https://fixturedownload.com/feed/json/champions-league-2026`
+  (2026/27, 144 maç; yalnızca lig aşaması — 8 tur x 18.
+  Ön eleme ve eleme turları bu beslemede yoktur).
 Tarih biçimi UTC (`2006-01-02 15:04:05Z`), günlük güncellenir, şema
 önceden haber verilmeden değişebilir. Kullanım: kişisel ve ticari
 olmayan; yeniden dağıtım/yayım için yazılı izin gerekir

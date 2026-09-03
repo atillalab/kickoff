@@ -14,8 +14,10 @@ import "time"
 type OrganizationID string
 
 const (
-	// OrganizationPremierLeague is the only org in the first release.
+	// OrganizationPremierLeague is the English Premier League.
 	OrganizationPremierLeague OrganizationID = "premier-league"
+	// OrganizationChampionsLeague is the UEFA Champions League.
+	OrganizationChampionsLeague OrganizationID = "champions-league"
 
 	// DefaultOrganization is used when --league is omitted.
 	DefaultOrganization = OrganizationPremierLeague
@@ -33,10 +35,12 @@ type Organization struct {
 }
 
 // SupportedOrganizations lists orgs queryable in this build.
-// First release: Premier League only (TODO §5: kickoff leagues).
+// Display names live here; feed addresses and season slugs live in
+// internal/league so each source URL is configured exactly once.
 func SupportedOrganizations() []Organization {
 	return []Organization{
 		{ID: OrganizationPremierLeague, Name: "Premier League", DefaultTimezone: DefaultTimezone},
+		{ID: OrganizationChampionsLeague, Name: "UEFA Champions League", DefaultTimezone: DefaultTimezone},
 	}
 }
 

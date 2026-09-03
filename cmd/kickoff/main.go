@@ -26,6 +26,7 @@ import (
 
 	"github.com/atillalab/kickoff/internal/adapter"
 	"github.com/atillalab/kickoff/internal/adapter/fixturedownload"
+	"github.com/atillalab/kickoff/internal/league"
 	"github.com/atillalab/kickoff/internal/model"
 	"github.com/atillalab/kickoff/internal/output"
 	"github.com/atillalab/kickoff/internal/query"
@@ -71,7 +72,7 @@ Commands:
   leagues    list supported organizations
 
 Common options:
-  --league NAME      organization id (default premier-league; only it is supported)
+  --league NAME      organization id: premier-league (default) or champions-league
   --timezone TZ      IANA timezone for date ranges and display (default Europe/Istanbul)
   --json             machine-readable output on stdout (schemaVersion 1)
   --cache-dir DIR    override the cache directory (default per-user cache/kickoff)
@@ -163,28 +164,39 @@ func (c *CLI) commandUsage(cmd string) int {
 	return exitUsage
 }
 
-func defaultAdapter(league model.OrganizationID) (adapter.Adapter, error) {
-	if league != model.OrganizationPremierLeague {
-		return nil, fmt.Errorf("unsupported league %q (supported: %s)", league, model.OrganizationPremierLeague)
+func defaultAdapter(leagueID model.OrganizationID) (adapter.Adapter, error) {
+	l, err := league.ByID(leagueID)
+	if err != nil {
+		return nil, err
 	}
-	return fixturedownload.New(fixturedownload.Config{}), nil
+	return fixturedownload.New(fixturedownload.Config{
+		Organization: l.ID,
+		FeedURL:      l.FeedURL,
+		SeasonSlug:   l.SeasonSlug,
+		Season:       l.Season,
+	}), nil
 }
 
-func (c *CLI) storeFor(league model.OrganizationID) (*storage.FileStore, error) {
-	if c.CacheDir != "" {
-		return storage.NewFileStore(filepath.Join(c.CacheDir, string(league)+".json")), nil
+func (c *CLI) storeFor(leagueID model.OrganizationID) (*storage.FileStore, error) {
+	l, err := league.ByID(leagueID)
+	if err != nil {
+		return nil, err
 	}
-	return storage.NewFileStoreForLeague(league)
+	if c.CacheDir != "" {
+		return storage.NewFileStore(filepath.Join(c.CacheDir, l.SeasonSlug+".json")), nil
+	}
+	return storage.NewFileStoreForLeagueSeason(l.ID, l.SeasonSlug)
 }
 
 func parseLeague(s string) (model.OrganizationID, error) {
 	if s == "" {
 		return model.DefaultOrganization, nil
 	}
-	if model.OrganizationID(s) != model.OrganizationPremierLeague {
-		return "", fmt.Errorf("unsupported league %q (supported: %s)", s, model.OrganizationPremierLeague)
+	l, err := league.ByID(model.OrganizationID(s))
+	if err != nil {
+		return "", err
 	}
-	return model.OrganizationID(s), nil
+	return l.ID, nil
 }
 
 func parseLocation(s string) (*time.Location, error) {
@@ -446,7 +458,7 @@ func (c *CLI) runLeagues(args []string) int {
 		fmt.Fprintf(c.Err, "kickoff leagues: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	orgs := model.SupportedOrganizations()
+	orgs := league.Organizations()
 	if *jsonFlag {
 		doc := output.LeaguesEnvelope{SchemaVersion: output.SchemaVersion, Command: "leagues", Organizations: orgs, GeneratedAt: c.Now().UTC()}
 		enc := json.NewEncoder(c.Out)
@@ -502,7 +514,7 @@ func (c *CLI) printEnvelope(command string, matches []model.Match, filters outpu
 		Filters:       filters,
 		Timezone:      tz,
 		Source: output.SourceInfo{
-			URL: aURL(snap), Season: snap.Source.Season,
+			URL: aURL(snap, filters.League), Season: snap.Source.Season,
 			LastSuccessfulCheck: snap.Source.LastSuccessfulCheck,
 			LastAttemptAt:       snap.Source.LastAttemptAt,
 			LastAttemptError:    snap.Source.LastAttemptError,
@@ -515,18 +527,27 @@ func (c *CLI) printEnvelope(command string, matches []model.Match, filters outpu
 	}
 	env.Freshness.AgeSeconds = age
 	if env.Source.URL == "" {
-		env.Source.URL = fixturedownload.DefaultFeedURL
+		env.Source.URL = leagueFeedURL(filters.League)
 	}
 	enc := json.NewEncoder(c.Out)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(env)
 }
 
-func aURL(snap storage.Snapshot) string {
+func aURL(snap storage.Snapshot, leagueID string) string {
 	if snap.Source.SourceURL != "" {
 		return snap.Source.SourceURL
 	}
-	return fixturedownload.DefaultFeedURL
+	return leagueFeedURL(leagueID)
+}
+
+// leagueFeedURL resolves the feed address for an envelope whose snapshot
+// carries no URL (e.g. no cache yet); unknown IDs fall back to "".
+func leagueFeedURL(leagueID string) string {
+	if l, err := league.ByID(model.OrganizationID(leagueID)); err == nil {
+		return l.FeedURL
+	}
+	return ""
 }
 
 func (c *CLI) warnIfStale(snap storage.Snapshot, now time.Time) {

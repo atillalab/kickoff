@@ -2,13 +2,20 @@
 // into model.Match (TODO §3).
 //
 // Verified 2026-09-04:
-//   - Season page: https://fixturedownload.com/view/json/epl-2026
-//   - Raw feed: https://fixturedownload.com/feed/json/epl-2026
-//   - Payload: JSON array, 380 records for 2026/27, e.g.
+//   - Premier League season page: https://fixturedownload.com/view/json/epl-2026
+//   - Premier League raw feed: https://fixturedownload.com/feed/json/epl-2026
+//     (380 records for 2026/27), e.g.
 //     {"MatchNumber":1,"RoundNumber":1,"DateUtc":"2026-08-21 19:00:00Z",
 //     "Location":"Emirates Stadium","HomeTeam":"Arsenal",
 //     "AwayTeam":"Coventry","Group":null,
 //     "HomeTeamScore":3,"AwayTeamScore":0,"Winner":"Arsenal"}
+//   - Champions League raw feed: https://fixturedownload.com/feed/json/champions-league-2026
+//     (144 records: league phase only, 8 rounds x 18, 2026-09-08..2027-01-27,
+//     all Group null, all scores null), e.g.
+//     {"MatchNumber":83,"RoundNumber":1,"DateUtc":"2026-09-09 19:00:00Z",
+//     "Location":"Estádio José Alvalade","HomeTeam":"Sporting CP",
+//     "AwayTeam":"Galatasaray","Group":null,
+//     "HomeTeamScore":null,"AwayTeamScore":null,"Winner":""}
 //   - DateUtc layout is "2006-01-02 15:04:05Z" (always UTC).
 //   - Scores null + Winner "" means not yet played.
 //   - Site notes: not live (updated ~daily), schema may change
@@ -19,15 +26,18 @@
 // without written permission. Third-party data is outside the
 // project license. Daily sync is the intended cadence.
 //
-// Limits documented from the observed schema:
+// Limits documented from the observed schema (both feeds):
 //   - No explicit postponed/cancelled flag; a reschedule appears as
 //     a changed DateUtc under the same MatchNumber. Identity is
-//     therefore derived from MatchNumber, not from teams+time, so a
-//     time change never creates a duplicate.
+//     therefore derived from season slug + MatchNumber — never teams,
+//     time or organization alone — so a time change never creates a
+//     duplicate and identical MatchNumbers in different feeds
+//     (both start at 1) never collide.
 //   - Past date with null scores is still reported as scheduled:
 //     the source gives no way to distinguish postponement.
 //   - Unparseable/missing DateUtc yields nil StartTime + StatusUnknown;
 //     nothing is invented (TODO §2).
+//   - Group/Location/RoundNumber are not stored on model.Match.
 package fixturedownload
 
 import (
@@ -58,8 +68,11 @@ const (
 	dateLayout = "2006-01-02 15:04:05Z"
 )
 
-// Config parameterizes the adapter; zero value uses defaults.
+// Config parameterizes the adapter; zero value uses Premier League defaults.
 type Config struct {
+	// Organization is stamped on every match, e.g. "champions-league".
+	// Empty means premier-league (backwards compatible default).
+	Organization model.OrganizationID
 	// FeedURL is the exact JSON feed address.
 	FeedURL string
 	// SeasonSlug scopes stable IDs, e.g. "epl-2026".
@@ -74,15 +87,20 @@ type Config struct {
 
 // Adapter implements adapter.Adapter for fixturedownload.com.
 type Adapter struct {
-	feedURL    string
-	seasonSlug string
-	season     string
-	client     *http.Client
-	timeout    time.Duration
+	organization model.OrganizationID
+	feedURL      string
+	seasonSlug   string
+	season       string
+	client       *http.Client
+	timeout      time.Duration
 }
 
 // New returns an Adapter with defaults applied.
 func New(cfg Config) *Adapter {
+	org := cfg.Organization
+	if org == "" {
+		org = model.OrganizationPremierLeague
+	}
 	timeout := cfg.Timeout
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -103,12 +121,12 @@ func New(cfg Config) *Adapter {
 	if client == nil {
 		client = &http.Client{Timeout: timeout}
 	}
-	return &Adapter{feedURL: feedURL, seasonSlug: slug, season: season, client: client, timeout: timeout}
+	return &Adapter{organization: org, feedURL: feedURL, seasonSlug: slug, season: season, client: client, timeout: timeout}
 }
 
-// OrganizationID reports premier-league (first release scope).
+// OrganizationID reports the configured organization.
 func (a *Adapter) OrganizationID() model.OrganizationID {
-	return model.OrganizationPremierLeague
+	return a.organization
 }
 
 // SourceURL returns the configured feed address.
@@ -156,12 +174,12 @@ func (a *Adapter) Fetch(ctx context.Context) ([]model.Match, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fixturedownload: read body: %w", err)
 	}
-	return ParseRecords(body, a.seasonSlug, a.season)
+	return ParseRecords(body, a.organization, a.seasonSlug, a.season)
 }
 
 // ParseRecords validates raw feed bytes and maps them to model.Match.
 // Exported for tests and for offline inspection of saved payloads.
-func ParseRecords(data []byte, seasonSlug, season string) ([]model.Match, error) {
+func ParseRecords(data []byte, org model.OrganizationID, seasonSlug, season string) ([]model.Match, error) {
 	var recs []record
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&recs); err != nil {
@@ -172,7 +190,7 @@ func ParseRecords(data []byte, seasonSlug, season string) ([]model.Match, error)
 	}
 	out := make([]model.Match, 0, len(recs))
 	for i := range recs {
-		m, err := convert(recs[i], seasonSlug, season)
+		m, err := convert(recs[i], org, seasonSlug, season)
 		if err != nil {
 			return nil, fmt.Errorf("fixturedownload: record %d: %w", i, err)
 		}
@@ -181,7 +199,7 @@ func ParseRecords(data []byte, seasonSlug, season string) ([]model.Match, error)
 	return out, nil
 }
 
-func convert(r record, seasonSlug, season string) (model.Match, error) {
+func convert(r record, org model.OrganizationID, seasonSlug, season string) (model.Match, error) {
 	if r.MatchNumber <= 0 {
 		return model.Match{}, fmt.Errorf("missing/invalid MatchNumber")
 	}
@@ -190,11 +208,12 @@ func convert(r record, seasonSlug, season string) (model.Match, error) {
 	}
 	sourceID := strconv.Itoa(r.MatchNumber)
 	m := model.Match{
-		// Stable across reschedules: slug + MatchNumber only, never
-		// teams or kickoff time (TODO §3, §7 duplicate check).
+		// Stable across reschedules and unique across feeds: season
+		// slug + MatchNumber only, never teams, time or org alone
+		// (TODO §3, §7 duplicate check).
 		ID:           fmt.Sprintf("fixturedownload-%s-%s", seasonSlug, sourceID),
 		SourceID:     sourceID,
-		Organization: model.OrganizationPremierLeague,
+		Organization: org,
 		Season:       season,
 		Home:         model.NewTeam(r.HomeTeam),
 		Away:         model.NewTeam(r.AwayTeam),

@@ -30,13 +30,20 @@ func DefaultDir() (string, error) {
 	return filepath.Join(base, "kickoff"), nil
 }
 
-// DefaultPath returns the cache file for a league.
-func DefaultPath(league model.OrganizationID) (string, error) {
+// DefaultPath returns the cache file for one organization/season.
+// The season slug (e.g. "epl-2026") identifies the feed, so different
+// organizations and seasons never share a file. Callers passing an
+// empty slug get the legacy "<league>.json" path.
+func DefaultPath(league model.OrganizationID, seasonSlug string) (string, error) {
 	dir, err := DefaultDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, string(league)+".json"), nil
+	name := string(league) + ".json"
+	if seasonSlug != "" {
+		name = seasonSlug + ".json"
+	}
+	return filepath.Join(dir, name), nil
 }
 
 // FileStore persists snapshots as JSON files with atomic writes.
@@ -47,9 +54,10 @@ type FileStore struct {
 // NewFileStore returns a store backed by path.
 func NewFileStore(path string) *FileStore { return &FileStore{path: path} }
 
-// NewFileStoreForLeague returns a store at the default path for league.
-func NewFileStoreForLeague(league model.OrganizationID) (*FileStore, error) {
-	p, err := DefaultPath(league)
+// NewFileStoreForLeagueSeason returns a store at the default path
+// for one organization/season.
+func NewFileStoreForLeagueSeason(league model.OrganizationID, seasonSlug string) (*FileStore, error) {
+	p, err := DefaultPath(league, seasonSlug)
 	if err != nil {
 		return nil, err
 	}

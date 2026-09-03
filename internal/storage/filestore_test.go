@@ -17,6 +17,21 @@ func testMatch(id string) model.Match {
 	}
 }
 
+func TestDefaultPathSeparatesOrgAndSeason(t *testing.T) {
+	t.Setenv("KICKOFF_CACHE_DIR", t.TempDir())
+	pl, err := DefaultPath(model.OrganizationPremierLeague, "epl-2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ucl, err := DefaultPath(model.OrganizationChampionsLeague, "champions-league-2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pl == ucl {
+		t.Errorf("cache paths collide: %q", pl)
+	}
+}
+
 func TestSaveLoadRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s := NewFileStore(filepath.Join(dir, "premier-league.json"))

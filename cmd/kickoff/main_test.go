@@ -196,10 +196,10 @@ func TestSyncFailurePreservesCache(t *testing.T) {
 	if code := c.Run([]string{"sync"}); code != 1 {
 		t.Fatalf("failed sync exit=%d, want 1", code)
 	}
-	store, _ := storage.NewFileStoreForLeague(model.OrganizationPremierLeague)
+	store, _ := storage.NewFileStoreForLeagueSeason(model.OrganizationPremierLeague, "epl-2026")
 	_ = store
 	// Cache file in test dir must still hold the 3 seeded matches.
-	data, err := os.ReadFile(filepath.Join(c.CacheDir, "premier-league.json"))
+	data, err := os.ReadFile(filepath.Join(c.CacheDir, "epl-2026.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,122 @@ func TestLeaguesJSON(t *testing.T) {
 	}
 	doc := decodeJSON(t, out)
 	orgs, _ := doc["organizations"].([]any)
-	if len(orgs) != 1 {
-		t.Errorf("want 1 organization: %v", doc)
+	if len(orgs) != 2 {
+		t.Errorf("want 2 organizations: %v", doc)
+	}
+}
+
+const uclTestFeed = `[
+  {"MatchNumber":83,"RoundNumber":1,"DateUtc":"2026-09-09 19:00:00Z","Location":"Estádio José Alvalade",
+   "HomeTeam":"Sporting CP","AwayTeam":"Galatasaray","Group":null,
+   "HomeTeamScore":null,"AwayTeamScore":null,"Winner":""}
+]`
+
+// multiLeagueCLI serves a different feed per league through NewAdapter.
+func multiLeagueCLI(t *testing.T, feeds map[model.OrganizationID]string) (*CLI, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	servers := map[model.OrganizationID]*httptest.Server{}
+	for league, feed := range feeds {
+		servers[league] = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(feed))
+		}))
+		t.Cleanup(servers[league].Close)
+	}
+	out, errBuf := &bytes.Buffer{}, &bytes.Buffer{}
+	c := &CLI{
+		Out: out, Err: errBuf, Now: testClock,
+		CacheDir: t.TempDir(),
+		NewAdapter: func(leagueID model.OrganizationID) (adapter.Adapter, error) {
+			srv, ok := servers[leagueID]
+			if !ok {
+				return nil, errString("test: no feed for " + string(leagueID))
+			}
+			slug := "epl-2026"
+			if leagueID == model.OrganizationChampionsLeague {
+				slug = "champions-league-2026"
+			}
+			return fixturedownload.New(fixturedownload.Config{
+				Organization: leagueID, FeedURL: srv.URL, SeasonSlug: slug, Season: "2026-2027",
+			}), nil
+		},
+	}
+	return c, out, errBuf
+}
+
+func TestChampionsLeagueSyncAndQuery(t *testing.T) {
+	feeds := map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:   testFeed,
+		model.OrganizationChampionsLeague: uclTestFeed,
+	}
+	c, out, _ := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--league", "champions-league"}); code != 0 {
+		t.Fatalf("ucl sync exit=%d", code)
+	}
+	out.Reset()
+	if code := c.Run([]string{"matches", "--league", "champions-league", "--days", "7", "--json"}); code != 0 {
+		t.Fatalf("ucl matches exit=%d", code)
+	}
+	doc := decodeJSON(t, out)
+	matches, _ := doc["matches"].([]any)
+	if len(matches) != 1 {
+		t.Fatalf("want 1 UCL match in window, got %d", len(matches))
+	}
+	m := matches[0].(map[string]any)
+	if m["organization"] != "champions-league" || m["id"] != "fixturedownload-champions-league-2026-83" {
+		t.Errorf("unexpected match identity: %v", m)
+	}
+	if doc["source"].(map[string]any)["season"] != "2026-2027" {
+		t.Errorf("source season missing: %v", doc["source"])
+	}
+	out.Reset()
+	if code := c.Run([]string{"next", "--league", "champions-league", "--team", "Galatasaray", "--json"}); code != 0 {
+		t.Fatalf("ucl next exit=%d", code)
+	}
+	nextDoc := decodeJSON(t, out)
+	if len(nextDoc["matches"].([]any)) != 1 {
+		t.Errorf("want Galatasaray next match: %v", nextDoc)
+	}
+}
+
+func TestCachesAreSeparatedByLeague(t *testing.T) {
+	feeds := map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:   testFeed,
+		model.OrganizationChampionsLeague: uclTestFeed,
+	}
+	c, _, _ := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--league", "premier-league"}); code != 0 {
+		t.Fatal("pl sync")
+	}
+	if code := c.Run([]string{"sync", "--league", "champions-league"}); code != 0 {
+		t.Fatal("ucl sync")
+	}
+	entries, err := os.ReadDir(c.CacheDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("want 2 cache files, got %v", entries)
+	}
+	wantOrg := map[string]model.OrganizationID{
+		"epl-2026.json":              model.OrganizationPremierLeague,
+		"champions-league-2026.json": model.OrganizationChampionsLeague,
+	}
+	for name, org := range wantOrg {
+		data, err := os.ReadFile(filepath.Join(c.CacheDir, name))
+		if err != nil {
+			t.Fatalf("missing cache file %s", name)
+		}
+		var snap storage.Snapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			t.Fatal(err)
+		}
+		if len(snap.Matches) == 0 {
+			t.Errorf("%s is empty", name)
+		}
+		for _, mm := range snap.Matches {
+			if mm.Organization != org {
+				t.Errorf("%s holds foreign match %+v", name, mm)
+			}
+		}
 	}
 }

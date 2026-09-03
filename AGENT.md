@@ -8,9 +8,11 @@ human table output.
 
 ```bash
 kickoff sync --league premier-league
+kickoff sync --league champions-league   # each league has its own cache file
 kickoff matches --today --json
-kickoff matches --days 7 --timezone Europe/Istanbul --json
+kickoff matches --league champions-league --days 7 --timezone Europe/Istanbul --json
 kickoff next --team Arsenal --json
+kickoff next --league champions-league --team Galatasaray --json
 kickoff leagues --json
 ```
 
@@ -84,6 +86,7 @@ kickoff next --team Arsenal --json
 
 - Team matching is case-insensitive (`"arsenal "` works).
 - Data: fixturedownload.com, personal non-commercial use, refreshed
-  ~daily via `kickoff sync`. Postponements/cancellations have no
-  explicit flag upstream; reschedules appear as changed `startTime`
-  under a stable `id`.
+  ~daily via `kickoff sync` (once per league). Postponements/cancellations
+  have no explicit flag upstream; reschedules appear as changed `startTime`
+  under a stable `id`. Champions League feed covers the league phase only
+  (no qualifiers or knockout ties).

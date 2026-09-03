@@ -88,6 +88,16 @@ ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpo
 - [x] `go install github.com/atillalab/kickoff/cmd/kickoff@latest` kurulumunu doğrula ve belgele.
 - [ ] İlk çalışan sürümü `v0.1.0` etiketiyle yayımla.
 
+## 8. İkinci organizasyon — UEFA Şampiyonlar Ligi (2026-09-04)
+
+- [x] `champions-league-2026` beslemesinin şemasını örnek veriyle doğrula (144 kayıt, lig aşaması: 8 tur x 18, 2026-09-08..2027-01-27, tüm `Group` null, skorlar boş).
+- [x] Premier League okuyucusunu kopyalamadan ortak fixturedownload adaptörünü organizasyon/sezon parametreli hale getir.
+- [x] Kayıt kimliğini sezon slug + kaynak maç numarasıyla üret; iki beslemenin 1'den başlayan numaralarının çakışmadığını test et.
+- [x] Organizasyon/sezon adreslerini `internal/league` kaydında tut; önbelleği besleme başına ayrı dosyada sakla (`epl-2026.json`, `champions-league-2026.json`).
+- [x] `leagues` / `sync --league champions-league` / `matches --league champions-league` / `next --league champions-league --team Galatasaray` kullanımlarını ve `--json` çıktılarını destekle.
+- [x] Ön eleme ve eleme turlarının beslemede olmadığını doğrula; kapsamı README'ye yaz (yalnızca lig aşaması).
+- [x] Mevcut Premier League davranışının korunduğunu testlerle doğrula.
+
 ## Daha sonra
 
 - [ ] İkinci organizasyonu farklı bir kaynak/formatla ekleyerek adaptör yapısını doğrula.
