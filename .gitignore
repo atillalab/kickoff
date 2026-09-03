@@ -1,0 +1,9 @@
+/bin/
+/dist/
+/kickoff
+/kickoff.exe
+*.test
+coverage.out
+/.cache/
+/cache/
+.DS_Store
