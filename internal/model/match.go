@@ -20,6 +20,8 @@ const (
 	OrganizationChampionsLeague OrganizationID = "champions-league"
 	// OrganizationEuropaLeague is the UEFA Europa League.
 	OrganizationEuropaLeague OrganizationID = "europa-league"
+	// OrganizationConferenceLeague is the UEFA Conference League.
+	OrganizationConferenceLeague OrganizationID = "conference-league"
 
 	// DefaultOrganization is used when --league is omitted.
 	DefaultOrganization = OrganizationPremierLeague
@@ -44,6 +46,7 @@ func SupportedOrganizations() []Organization {
 		{ID: OrganizationPremierLeague, Name: "Premier League", DefaultTimezone: DefaultTimezone},
 		{ID: OrganizationChampionsLeague, Name: "UEFA Champions League", DefaultTimezone: DefaultTimezone},
 		{ID: OrganizationEuropaLeague, Name: "UEFA Europa League", DefaultTimezone: DefaultTimezone},
+		{ID: OrganizationConferenceLeague, Name: "UEFA Conference League", DefaultTimezone: DefaultTimezone},
 	}
 }
 

@@ -8,8 +8,8 @@ import (
 
 func TestSupportedHasAllLeagues(t *testing.T) {
 	ls := Supported()
-	if len(ls) != 3 {
-		t.Fatalf("got %d leagues, want 3", len(ls))
+	if len(ls) != 4 {
+		t.Fatalf("got %d leagues, want 4", len(ls))
 	}
 	ucl, err := ByID(model.OrganizationChampionsLeague)
 	if err != nil {
@@ -37,6 +37,16 @@ func TestSupportedHasAllLeagues(t *testing.T) {
 	}
 	if el.FeedURL != "https://fixturedownload.com/feed/json/europa-league-2026" {
 		t.Errorf("EL feed: %q", el.FeedURL)
+	}
+	conf, err := ByID(model.OrganizationConferenceLeague)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conf.Name != "UEFA Conference League" || conf.SeasonSlug != "conference-league-2026" || conf.Season != "2026-2027" {
+		t.Errorf("unexpected Conference config: %+v", conf)
+	}
+	if conf.FeedURL != "https://fixturedownload.com/feed/json/conference-league-2026" {
+		t.Errorf("Conference feed: %q", conf.FeedURL)
 	}
 }
 

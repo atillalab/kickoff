@@ -98,6 +98,7 @@ ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpo
 - [x] Ön eleme ve eleme turlarının beslemede olmadığını doğrula; kapsamı README'ye yaz (yalnızca lig aşaması).
 - [x] Mevcut Premier League davranışının korunduğunu testlerle doğrula.
 - [x] UEFA Avrupa Ligi'ni aynı yapıyla ekle (`europa-league-2026`, 144 kayıt, lig aşaması, 2026-09-16..2027-01-28).
+- [x] UEFA Konferans Ligi'ni aynı yapıyla ekle (`conference-league-2026`, 108 kayıt, lig aşaması, 2026-10-15..2026-12-17).
 
 ## Daha sonra
 

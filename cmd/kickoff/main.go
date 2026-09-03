@@ -466,9 +466,9 @@ func (c *CLI) runLeagues(args []string) int {
 		_ = enc.Encode(doc)
 		return exitOK
 	}
-	fmt.Fprintf(c.Out, "%-16s  %s\n", "ID", "NAME")
+	fmt.Fprintf(c.Out, "%-18s  %s\n", "ID", "NAME")
 	for _, o := range orgs {
-		fmt.Fprintf(c.Out, "%-16s  %s\n", o.ID, o.Name)
+		fmt.Fprintf(c.Out, "%-18s  %s\n", o.ID, o.Name)
 	}
 	return exitOK
 }
