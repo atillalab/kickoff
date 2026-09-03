@@ -6,18 +6,18 @@ Amaç: Farklı kaynaklardan futbol fikstürlerini ortak bir modele dönüştürm
 
 ## Kurulum durumu — 2026-09-03
 
-README, MIT LICENSE, go.mod ve .gitignore yerel hazırlık paketinde oluşturuldu. Go çalıştırıcısı bu oturumda bulunmadığı için modül araçla doğrulanmadı. GitHub reposu, açıklama/konular ve profil bağlantısı henüz oluşturulmadı. Mac üzerindeki `/Users/atilla/Documents/1_Projects/kickoff` klasörüne erişim olmadığından dosyalar bu konuma yerleştirilmedi. Profil README hedefi `atillalab/atillalab` reposundaki `README.md` olarak doğrulandı.
+README, MIT LICENSE, go.mod ve .gitignore yerel hazırlık paketinde oluşturuldu. Proje `/Users/atilla/Documents/1_Projects/kickoff` konumuna yerleştirildi; GitHub reposu, açıklama/konular ve profil bağlantısı oluşturuldu. Profil README hedefi `atillalab/atillalab` reposundaki `README.md` olarak doğrulandı. CLI kodu henüz yoktur.
 
 ## 1. GitHub ve proje kurulumu
 
-- [ ] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.
-- [ ] Repo açıklamasını ekle: “Football fixtures from multiple sources, queryable through a CLI and AI agents.”
-- [ ] Uygun GitHub konularını ekle: `go`, `cli`, `football`, `fixtures`, `ai-agents`.
+- [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.
+- [x] Repo açıklamasını ekle: “Football fixtures from multiple sources, queryable through a CLI and AI agents.”
+- [x] Uygun GitHub konularını ekle: `go`, `cli`, `football`, `fixtures`, `ai-agents`.
 - [x] MIT lisansını seç ve `LICENSE` dosyasını hazırlık paketine ekle; repoya aktarım bekliyor.
 - [x] `README.md` içine amaç, ilk sürüm kapsamı, planlanan kurulum ve komut örneklerini yaz; repoya aktarım bekliyor.
-- [ ] Bu `TODO.md` dosyasını repoya ekle.
-- [ ] `atillalab/README.md` içine Kickoff repo bağlantısını ve kısa açıklamasını ekle; hedef README konumunu doğrula.
-- [ ] Go modülünü `github.com/atillalab/kickoff` olarak başlat.
+- [x] Bu `TODO.md` dosyasını repoya ekle.
+- [x] `atillalab/README.md` içine Kickoff repo bağlantısını ve kısa açıklamasını ekle; hedef README konumunu doğrula.
+- [x] Go modülünü `github.com/atillalab/kickoff` olarak başlat.
 - [x] `.gitignore` içine derleme çıktılarını ve yerel önbelleği ekle; repoya aktarım bekliyor.
 
 ## 2. Go uygulama yapısı
