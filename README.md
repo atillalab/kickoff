@@ -40,6 +40,7 @@ kickoff sync --league conference-league
 kickoff sync --league super-lig
 kickoff matches --today
 kickoff calendar --today --league super-lig --open
+kickoff calendar --today --all-leagues --select --open
 kickoff matches --tomorrow
 kickoff matches --league champions-league --days 7
 kickoff matches --days 7 --timezone Europe/Istanbul
@@ -59,6 +60,10 @@ dosyasına aktarır. Varsayılan dosya adı `kickoff-matches-YYYY-MM-DD.ics`
 olur. `--open` dosyayı macOS’ta varsayılan takvim uygulamasında açar;
 `--output FILE` ile hedef dosya seçilebilir. Başlangıç saati belirsiz
 maçlar dışarıda bırakılır.
+
+`--all-leagues` tüm desteklenen liglerin önbelleklerini birleştirir;
+`--select` maçları numaralandırıp seçim ister. `1`, `1,3` veya `1-3`
+gibi seçimler yapılabilir.
 Varsayılan organizasyon Premier League, varsayılan saat dilimi
 `Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
 yedi takvim gününü kapsar. Çıkış kodları: `0` başarı (boş sonuç dahil),

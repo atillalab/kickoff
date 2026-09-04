@@ -14,6 +14,7 @@ kickoff sync --league conference-league
 kickoff sync --league super-lig
 kickoff matches --today --json
 kickoff calendar --today --league super-lig --output matches.ics
+kickoff calendar --today --all-leagues --select --open
 kickoff matches --tomorrow --json   # single day after today; filters.tomorrow is true
 kickoff matches --league champions-league --days 7 --timezone Europe/Istanbul --json
 kickoff next --team Arsenal --json

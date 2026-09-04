@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -17,4 +18,12 @@ func TestRender(t *testing.T) {
 		if !strings.Contains(got, want) { t.Errorf("calendar missing %q", want) }
 	}
 	if strings.Count(got, "BEGIN:VEVENT") != 1 { t.Errorf("got %d events, want 1", strings.Count(got, "BEGIN:VEVENT")) }
+}
+
+func TestParseSelection(t *testing.T) {
+	got, err := ParseSelection("1,3-5,5", 6)
+	if err != nil { t.Fatal(err) }
+	want := []int{1, 3, 4, 5}
+	if !reflect.DeepEqual(got, want) { t.Errorf("got %v, want %v", got, want) }
+	if _, err := ParseSelection("0", 2); err == nil { t.Error("expected bounds error") }
 }
