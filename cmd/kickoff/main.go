@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"sort"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/atillalab/kickoff/internal/adapter"
 	"github.com/atillalab/kickoff/internal/adapter/fixturedownload"
+	"github.com/atillalab/kickoff/internal/calendar"
 	"github.com/atillalab/kickoff/internal/league"
 	"github.com/atillalab/kickoff/internal/model"
 	"github.com/atillalab/kickoff/internal/output"
@@ -68,6 +70,7 @@ Usage:
 Commands:
   sync       fetch the source and update the local cache
   matches    list matches in a date range (default: today)
+  calendar   export matches as an Apple Calendar .ics file
   next       show a team's next match
   leagues    list supported organizations
 
@@ -140,6 +143,8 @@ func (c *CLI) Run(args []string) int {
 		return c.runSync(args[1:])
 	case "matches":
 		return c.runMatches(args[1:])
+	case "calendar":
+		return c.runCalendar(args[1:])
 	case "next":
 		return c.runNext(args[1:])
 	case "leagues":
@@ -154,6 +159,7 @@ func (c *CLI) commandUsage(cmd string) int {
 	help := map[string]string{
 		"sync":    "kickoff sync [--league premier-league]\n\nFetch the source feed and update the local JSON cache atomically.\nOn failure the last good cache is preserved.\n",
 		"matches": "kickoff matches [--today|--days N] [--league L] [--timezone TZ] [--json]\n\nList matches in N local calendar days starting today (default 1).\n",
+		"calendar": "kickoff calendar [--today|--days N] [--league L] [--timezone TZ] [--output FILE] [--open]\n\nExport matches with known kickoff times as an Apple Calendar .ics file.\n",
 		"next":    "kickoff next --team NAME [--league L] [--timezone TZ] [--json]\n\nShow the team's next scheduled match at or after now.\n",
 		"leagues": "kickoff leagues [--json]\n\nList supported organizations.\n",
 	}
@@ -392,6 +398,67 @@ func (c *CLI) runMatches(args []string) int {
 		return exitOK
 	}
 	fmt.Fprint(c.Out, output.Table(withLocation(filtered, loc), loc))
+	c.warnIfStale(snap, now)
+	return exitOK
+}
+
+// runCalendar exports the selected date range as an iCalendar file suitable
+// for opening in Apple Calendar (or importing into another calendar app).
+func (c *CLI) runCalendar(args []string) int {
+	fs := flag.NewFlagSet("calendar", flag.ContinueOnError)
+	fs.SetOutput(c.Err)
+	leagueFlag := fs.String("league", string(model.DefaultOrganization), "organization id")
+	tzFlag := fs.String("timezone", model.DefaultTimezone, "IANA timezone")
+	todayFlag := fs.Bool("today", false, "today's matches")
+	tomorrowFlag := fs.Bool("tomorrow", false, "tomorrow's matches")
+	daysFlag := fs.Int("days", -1, "calendar days starting today")
+	outputFlag := fs.String("output", "", "output .ics file")
+	openFlag := fs.Bool("open", false, "open the file in the default calendar app")
+	cacheDir := fs.String("cache-dir", c.CacheDir, "cache directory")
+	if err := fs.Parse(args); err != nil { return exitUsage }
+	if fs.NArg() > 0 {
+		fmt.Fprintf(c.Err, "kickoff calendar: unexpected argument %q\n", fs.Arg(0))
+		return exitUsage
+	}
+	leagueID, err := parseLeague(*leagueFlag)
+	if err != nil { fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err); return exitUsage }
+	loc, err := parseLocation(*tzFlag)
+	if err != nil { fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err); return exitUsage }
+	set := 0
+	if *todayFlag { set++ }
+	if *tomorrowFlag { set++ }
+	if *daysFlag >= 0 { set++ }
+	if set > 1 {
+		fmt.Fprintln(c.Err, "kickoff calendar: --today, --tomorrow and --days are mutually exclusive")
+		return exitUsage
+	}
+	days := 1
+	var start, end time.Time
+	now := c.Now()
+	if *tomorrowFlag {
+		start, end = query.SingleDayWindow(now, loc, 1)
+	} else {
+		if *daysFlag >= 0 { days = *daysFlag }
+		if days < 1 { fmt.Fprintln(c.Err, "kickoff calendar: --days must be >= 1"); return exitUsage }
+		start, end = query.DayWindow(now, loc, days)
+	}
+	c.CacheDir = *cacheDir
+	snap, ok, err := c.loadStore(leagueID)
+	if err != nil || !ok { return c.noCache("calendar", leagueID, *tzFlag, false, err) }
+	matches := query.InRange(query.ForLeague(snap.Matches, leagueID), start, end)
+	path := *outputFlag
+	if path == "" { path = "kickoff-matches-" + now.In(loc).Format("2006-01-02") + ".ics" }
+	if err := os.WriteFile(path, []byte(calendar.Render(matches, now)), 0644); err != nil {
+		fmt.Fprintf(c.Err, "kickoff calendar: write %s: %v\n", path, err)
+		return exitData
+	}
+	if *openFlag {
+		if err := exec.Command("open", path).Run(); err != nil {
+			fmt.Fprintf(c.Err, "kickoff calendar: open %s: %v\n", path, err)
+			return exitData
+		}
+	}
+	fmt.Fprintf(c.Out, "Exported %d matches to %s\n", len(matches), path)
 	c.warnIfStale(snap, now)
 	return exitOK
 }
