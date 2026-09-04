@@ -27,7 +27,14 @@ ayrıdır. İlk sürüm kendi içinde LLM çalıştırmaz.
 ## Kurulum
 
 ```bash
-go install github.com/atillalab/kickoff/cmd/kickoff@v0.1.0
+brew tap atillalab/tap
+brew install kickoff
+```
+
+Alternatif (Go ile):
+
+```bash
+go install github.com/atillalab/kickoff/cmd/kickoff@v0.2.0
 ```
 
 ## Kullanım

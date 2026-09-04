@@ -13,7 +13,14 @@ README, MIT LICENSE, go.mod ve .gitignore yerel hazırlık paketinde oluşturuld
 `v0.1.0` tamamlandı: §2–§7 kapatıldı. Canlı besleme (`epl-2026`, 380 maç)
 ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpool),
 `next --team Arsenal` (Arsenal–Chelsea, 2026-09-06). `go test ./...`,
-`go vet`, CI ve `go install` doğrulandı.
+`go vet`, CI ve `go install` doğrulandı. `v0.1.0` etiketi yayımlandı.
+
+## Sürüm durumu — 2026-09-04 (v0.2.0)
+
+`v0.1.0` sonrası 9 commit: UEFA Şampiyonlar/Avrupa/Konferans Ligi ve
+Süper Lig destekleri, `matches --tomorrow`, Apple Calendar `.ics`
+dışa aktarımı (`calendar` + `--select`/`--open`), ldflags/build-info
+sürüm raporu. Homebrew formülü (`atillalab/tap/kickoff`) eklendi.
 
 ## 1. GitHub ve proje kurulumu
 
@@ -86,7 +93,7 @@ ile uçtan uca doğrulandı: `sync`, `matches --today --json` (Ipswich–Liverpo
 - [x] `--json` çıktısının ayrıştırılabilir olduğunu ve hata çıkış kodlarını doğrula.
 - [x] GitHub Actions üzerinde `go test ./...` ve derleme kontrolü ekle.
 - [x] `go install github.com/atillalab/kickoff/cmd/kickoff@latest` kurulumunu doğrula ve belgele.
-- [ ] İlk çalışan sürümü `v0.1.0` etiketiyle yayımla.
+- [x] İlk çalışan sürümü `v0.1.0` etiketiyle yayımla.
 
 ## 8. İkinci organizasyon — UEFA Şampiyonlar Ligi (2026-09-04)
 
