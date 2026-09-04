@@ -43,8 +43,10 @@ command exits 1 and stderr names `kickoff sync`.
      "away": {"id": "liverpool", "name": "Liverpool"},
      "startTime": "2026-09-04T19:00:00Z", "status": "scheduled"}
   ],
-  "filters": {"league": "premier-league", "timezone": "Europe/Istanbul", "days": 7},
+  "filters": {"league": "all", "timezone": "Europe/Istanbul", "days": 7},
   "timezone": "Europe/Istanbul",
+  "organizations": [{"id": "premier-league", "name": "Premier League"},
+                    {"id": "super-lig", "name": "Süper Lig"}],
   "source": {"url": "https://fixturedownload.com/feed/json/epl-2026",
              "season": "2026-2027", "lastSuccessfulCheck": "2026-09-04T00:00:00Z",
              "lastAttemptAt": "2026-09-04T00:00:00Z", "lastAttemptError": ""},
@@ -54,7 +56,10 @@ command exits 1 and stderr names `kickoff sync`.
 ```
 
 `startTime` is absent when the source gives no determinate kickoff;
-`status` is then `"unknown"`. Never invent a time.
+`status` is then `"unknown"`. Never invent a time. In multi-league
+output each match carries its own `organization`; `organizations`
+lists exactly the leagues included (a skipped league is absent here
+and named in a stderr warning).
 
 ## Exit codes and result meaning
 
@@ -79,9 +84,18 @@ Distinguish three states:
 "Bugün Premier League'de maç var mı?"
 
 ```bash
-kickoff matches --today --json
+kickoff matches --today --league premier-league --json
 # exit 0 + matches == []  -> no match today
-# exit 1 + hasCache false -> no data; suggest 'kickoff sync'
+# exit 1 + hasCache false -> no data; suggest 'kickoff sync --league premier-league'
+```
+
+"Bugün tüm liglerde hangi maçlar var?"
+
+```bash
+kickoff matches --today --json
+# filters.league is "all"; group matches by their organization field
+# organizations lists leagues included; a missing league means its
+# cache is absent (stderr names its sync command), never "no match"
 ```
 
 "Arsenal'in sıradaki maçı ne zaman?"
@@ -97,7 +111,7 @@ kickoff next --team Arsenal --json
 
 - Team matching is case-insensitive (`"arsenal "` works).
 - Data: fixturedownload.com, personal non-commercial use, refreshed
-  ~daily via `kickoff sync` (once per league). Postponements/cancellations
+  ~daily via `kickoff sync` (once, all leagues). Postponements/cancellations
   have no explicit flag upstream; reschedules appear as changed `startTime`
   under a stable `id`. Champions League, Europa League and Conference
   League feeds cover the league phase only (no qualifiers or knockout ties).
