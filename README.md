@@ -34,7 +34,7 @@ brew install kickoff
 Alternatif (Go ile):
 
 ```bash
-go install github.com/atillalab/kickoff/cmd/kickoff@v0.2.0
+go install github.com/atillalab/kickoff/cmd/kickoff@v0.3.0
 ```
 
 ## Kullanım

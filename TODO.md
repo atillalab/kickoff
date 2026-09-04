@@ -22,6 +22,13 @@ Süper Lig destekleri, `matches --tomorrow`, Apple Calendar `.ics`
 dışa aktarımı (`calendar` + `--select`/`--open`), ldflags/build-info
 sürüm raporu. Homebrew formülü (`atillalab/tap/kickoff`) eklendi.
 
+## Sürüm durumu — 2026-09-04 (v0.3.0)
+
+Bayraksız `matches`/`next`/`sync` tüm ligleri kapsar (configsiz
+default-all); eksik önbellekte stderr hint'i (`run 'kickoff sync ...'`),
+çoklu tabloda `LEAGUE` kolonu, JSON'da `filters.league: "all"` +
+`organizations`. AGENT.md'e maintainer/versioning kuralı eklendi.
+
 ## 1. GitHub ve proje kurulumu
 
 - [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.

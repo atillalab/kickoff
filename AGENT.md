@@ -115,3 +115,19 @@ kickoff next --team Arsenal --json
   have no explicit flag upstream; reschedules appear as changed `startTime`
   under a stable `id`. Champions League, Europa League and Conference
   League feeds cover the league phase only (no qualifiers or knockout ties).
+
+## Maintainer notes (versioning — always apply after behavior changes)
+
+- Versions are semver git tags (`v0.x.y`). The binary reports the tag
+  via `-ldflags "-X main.Version=..."`; without it `--version` falls
+  back to a dev pseudo-version.
+- After any behavior or contract change, bump the local version:
+  patch for fixes, minor for new/changed behavior while `0.x`.
+  Update version references (`README.md` `go install`), commit, tag,
+  push.
+- Then always rebuild the local binary from a clean tree so `bin/`
+  matches the source:
+
+```bash
+go build -ldflags "-X main.Version=$(git describe --tags --dirty)" -o bin/kickoff ./cmd/kickoff
+```
