@@ -112,8 +112,11 @@ sürüm raporu. Homebrew formülü (`atillalab/tap/kickoff`) eklendi.
 
 - [ ] İkinci organizasyonu farklı bir kaynak/formatla ekleyerek adaptör yapısını doğrula.
 - [ ] ICS ve diğer API formatları için adaptörler ekle.
-- [ ] Takip edilen organizasyonları ayarlarda sakla; `kickoff leagues add/remove` komutlarını ekle.
-- [ ] Çoklu lig filtresi ekle: `--league super-lig,champions-league`; lig belirtilmezse takip edilen organizasyonları sorgula.
+- [x] Bayraksız `matches`/`next`/`sync` tüm ligleri kapsar (configsiz
+  default-all, 2026-09-04 kararı); ayrı takip listesi/config ihtiyacı kalktı.
+- [x] Çoklu lig birleşimi: `--league` yoksa tüm önbellekler birleşir ve
+  başlama saatine göre sıralanır; eksik lig uyarı+hint ile atlanır.
+  Virgüllü `--league a,b` ayrıca eklenmedi.
 - [ ] Kaynaklar arasında takım kimliklerini eşleştir; aynı takımın farklı organizasyonlardaki maçlarını birleştir.
 - [ ] SQLite ve maç değişiklik geçmişine geç.
 - [ ] Kaynak önceliği, çakışma çözümü ve yedek kaynak davranışını belirle.

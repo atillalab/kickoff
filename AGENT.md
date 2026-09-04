@@ -7,12 +7,9 @@ human table output.
 ## Commands
 
 ```bash
-kickoff sync --league premier-league
-kickoff sync --league champions-league   # each league has its own cache file
-kickoff sync --league europa-league
-kickoff sync --league conference-league
-kickoff sync --league super-lig
-kickoff matches --today --json
+kickoff sync   # all leagues; or: kickoff sync --league super-lig
+kickoff matches --today --json   # all cached leagues merged (filters.league is "all")
+kickoff matches --today --league super-lig --json   # single league
 kickoff calendar --today --league super-lig --output matches.ics
 kickoff calendar --today --all-leagues --select --open
 kickoff matches --tomorrow --json   # single day after today; filters.tomorrow is true
@@ -22,8 +19,16 @@ kickoff next --league champions-league --team Galatasaray --json
 kickoff leagues --json
 ```
 
-Defaults: `--league premier-league`, `--timezone Europe/Istanbul`.
+Defaults: all cached leagues when `--league` is omitted
+(`filters.league: "all"`, `organizations` lists the leagues included);
+`--league NAME` filters to one. `--timezone Europe/Istanbul`.
 `--days N` covers N calendar days in the given timezone, today included.
+
+Multi-league freshness is an OR-aggregate: `hasCache` when any cache
+loaded, `stale` when any loaded cache is stale, `source` carrying the
+stalest snapshot's provenance. A league without cache is skipped with
+a stderr warning naming its `sync` command; with no caches at all the
+command exits 1 and stderr names `kickoff sync`.
 
 ## Envelope (matches / next)
 

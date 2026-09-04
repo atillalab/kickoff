@@ -76,7 +76,7 @@ Commands:
   leagues    list supported organizations
 
 Common options:
-  --league NAME      organization id: premier-league (default) or champions-league
+  --league NAME      organization id (default: all leagues, e.g. --league super-lig)
   --timezone TZ      IANA timezone for date ranges and display (default Europe/Istanbul)
   --json             machine-readable output on stdout (schemaVersion 1)
   --cache-dir DIR    override the cache directory (default per-user cache/kickoff)
@@ -211,6 +211,82 @@ func parseLeague(s string) (model.OrganizationID, error) {
 	return l.ID, nil
 }
 
+// resolveLeagues maps --league to the leagues a command operates on.
+// An empty flag means every supported league (no config file: leagues
+// without a readable cache are skipped later with a hint); otherwise
+// the single named league. Unknown names are usage errors.
+func resolveLeagues(leagueFlag string) ([]league.League, error) {
+	if leagueFlag == "" {
+		return league.Supported(), nil
+	}
+	l, err := league.ByID(model.OrganizationID(leagueFlag))
+	if err != nil {
+		return nil, err
+	}
+	return []league.League{l}, nil
+}
+
+// leagueFilterName is the filters.league value for an envelope:
+// the single league id, or "all" for multi-league queries.
+func leagueFilterName(leagues []league.League) string {
+	if len(leagues) == 1 {
+		return string(leagues[0].ID)
+	}
+	return "all"
+}
+
+// loadedLeague pairs a league config with its readable cache snapshot.
+type loadedLeague struct {
+	cfg  league.League
+	snap storage.Snapshot
+}
+
+// loadLeagueCaches loads one cache per league. Leagues without a
+// readable cache are skipped with a stderr warning that names the
+// exact sync command fetching them, so `--today` output always tells
+// the user what to run next.
+func (c *CLI) loadLeagueCaches(cfgs []league.League) (loaded []loadedLeague) {
+	for _, cfg := range cfgs {
+		store, err := c.storeFor(cfg.ID)
+		if err != nil {
+			fmt.Fprintf(c.Err, "warning: skipping %s (%v)\n", cfg.Name, err)
+			continue
+		}
+		snap, ok, err := store.Load()
+		if err != nil {
+			fmt.Fprintf(c.Err, "warning: skipping %s (cache unreadable: %v; run 'kickoff sync --league %s')\n",
+				cfg.Name, err, cfg.ID)
+			continue
+		}
+		if !ok {
+			fmt.Fprintf(c.Err, "warning: skipping %s (no cache; run 'kickoff sync --league %s')\n",
+				cfg.Name, cfg.ID)
+			continue
+		}
+		loaded = append(loaded, loadedLeague{cfg: cfg, snap: snap})
+	}
+	return loaded
+}
+
+// leagueMatches concatenates the matches of every loaded league,
+// keeping each league's own organization tag.
+func leagueMatches(loaded []loadedLeague) []model.Match {
+	var all []model.Match
+	for _, l := range loaded {
+		all = append(all, query.ForLeague(l.snap.Matches, l.cfg.ID)...)
+	}
+	return all
+}
+
+// leagueOrganizations lists the loaded leagues for multi-league envelopes.
+func leagueOrganizations(loaded []loadedLeague) []model.Organization {
+	var out []model.Organization
+	for _, l := range loaded {
+		out = append(out, model.Organization{ID: l.cfg.ID, Name: l.cfg.Name, DefaultTimezone: model.DefaultTimezone})
+	}
+	return out
+}
+
 func parseLocation(s string) (*time.Location, error) {
 	if s == "" {
 		s = model.DefaultTimezone
@@ -227,7 +303,7 @@ func parseLocation(s string) (*time.Location, error) {
 func (c *CLI) runSync(args []string) int {
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
 	fs.SetOutput(c.Err)
-	leagueFlag := fs.String("league", string(model.DefaultOrganization), "organization id")
+	leagueFlag := fs.String("league", "", "organization id (default: all leagues)")
 	jsonFlag := fs.Bool("json", false, "JSON output")
 	cacheDir := fs.String("cache-dir", c.CacheDir, "cache directory")
 	if err := fs.Parse(args); err != nil {
@@ -237,50 +313,141 @@ func (c *CLI) runSync(args []string) int {
 		fmt.Fprintf(c.Err, "kickoff sync: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	league, err := parseLeague(*leagueFlag)
+	leagues, err := resolveLeagues(*leagueFlag)
 	if err != nil {
 		fmt.Fprintf(c.Err, "kickoff sync: %v\n", err)
 		return exitUsage
 	}
 	c.CacheDir = *cacheDir
-	store, err := c.storeFor(league)
-	if err != nil {
-		fmt.Fprintf(c.Err, "kickoff sync: %v\n", err)
-		return exitData
-	}
-	a, err := c.NewAdapter(league)
-	if err != nil {
-		fmt.Fprintf(c.Err, "kickoff sync: %v\n", err)
-		return exitUsage
-	}
 	now := c.Now().UTC()
+	if len(leagues) == 1 {
+		return c.syncOne(leagues[0], *jsonFlag, now)
+	}
+	return c.syncAll(leagues, *jsonFlag, now)
+}
+
+// fetchAndSave fetches one league and swaps its cache atomically,
+// preserving the last good snapshot on failure. It returns how many
+// matches were stored.
+func (c *CLI) fetchAndSave(store *storage.FileStore, a adapter.Adapter, leagueID model.OrganizationID, now time.Time) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	matches, err := a.Fetch(ctx)
 	if err != nil {
-		c.recordFailedSync(store, a, league, now, err)
-		if *jsonFlag {
-			c.printSyncJSON(league, a, 0, now, err)
-		} else {
-			fmt.Fprintf(c.Err, "kickoff sync: fetch failed: %v (last good cache preserved)\n", err)
-		}
-		return exitData
+		c.recordFailedSync(store, a, leagueID, now, err)
+		return 0, err
 	}
-	season := adapterSeason(a)
 	snap := storage.Snapshot{Matches: matches, Source: model.SourceState{
-		SourceURL: a.SourceURL(), Organization: league, Season: season,
+		SourceURL: a.SourceURL(), Organization: leagueID, Season: adapterSeason(a),
 		LastSuccessfulCheck: &now, LastAttemptAt: &now,
 	}}
 	if err := store.Save(snap); err != nil {
-		fmt.Fprintf(c.Err, "kickoff sync: save: %v\n", err)
+		return 0, fmt.Errorf("save: %w", err)
+	}
+	return len(matches), nil
+}
+
+// syncOne syncs a single explicitly named league, preserving the
+// long-standing output and exit codes.
+func (c *CLI) syncOne(cfg league.League, asJSON bool, now time.Time) int {
+	store, err := c.storeFor(cfg.ID)
+	if err != nil {
+		fmt.Fprintf(c.Err, "kickoff sync: %v\n", err)
 		return exitData
 	}
-	if *jsonFlag {
-		c.printSyncJSON(league, a, len(matches), now, nil)
+	a, err := c.NewAdapter(cfg.ID)
+	if err != nil {
+		fmt.Fprintf(c.Err, "kickoff sync: %v\n", err)
+		return exitUsage
+	}
+	n, fetchErr := c.fetchAndSave(store, a, cfg.ID, now)
+	if fetchErr != nil {
+		if asJSON {
+			c.printSyncJSON(cfg.ID, a, 0, now, fetchErr)
+		} else {
+			fmt.Fprintf(c.Err, "kickoff sync: fetch failed: %v (last good cache preserved)\n", fetchErr)
+		}
+		return exitData
+	}
+	if asJSON {
+		c.printSyncJSON(cfg.ID, a, n, now, nil)
 	} else {
-		fmt.Fprintf(c.Out, "Synced %d matches (%s).\n", len(matches), league)
+		fmt.Fprintf(c.Out, "Synced %d matches (%s).\n", n, cfg.ID)
 	}
 	return exitOK
+}
+
+// syncResult summarizes one league inside a multi-league sync.
+type syncResult struct {
+	league  model.OrganizationID
+	synced  int
+	ok      bool
+	errText string
+}
+
+// syncAll syncs every supported league. Per-league outcomes are
+// reported individually; the exit code is 1 when any league failed.
+// In --json mode stdout holds only the summary document.
+func (c *CLI) syncAll(leagues []league.League, asJSON bool, now time.Time) int {
+	results := make([]syncResult, 0, len(leagues))
+	failed := false
+	total := 0
+	for _, cfg := range leagues {
+		store, err := c.storeFor(cfg.ID)
+		var a adapter.Adapter
+		if err == nil {
+			a, err = c.NewAdapter(cfg.ID)
+		}
+		var n int
+		if err == nil {
+			n, err = c.fetchAndSave(store, a, cfg.ID, now)
+		}
+		r := syncResult{league: cfg.ID, synced: n, ok: err == nil}
+		if err != nil {
+			failed = true
+			r.errText = err.Error()
+			fmt.Fprintf(c.Err, "kickoff sync: %s: %v (last good cache preserved)\n", cfg.ID, err)
+		} else {
+			total += n
+			if !asJSON {
+				fmt.Fprintf(c.Out, "Synced %d matches (%s).\n", n, cfg.ID)
+			}
+		}
+		results = append(results, r)
+	}
+	if asJSON {
+		c.printSyncAllJSON(results, total, !failed, now)
+	}
+	if failed {
+		return exitData
+	}
+	return exitOK
+}
+
+// printSyncAllJSON reports a multi-league sync as one document.
+func (c *CLI) printSyncAllJSON(results []syncResult, total int, ok bool, now time.Time) {
+	leagues := make([]map[string]any, 0, len(results))
+	for _, r := range results {
+		entry := map[string]any{
+			"league": string(r.league), "synced": r.synced, "ok": r.ok,
+		}
+		if !r.ok {
+			entry["error"] = r.errText
+		}
+		leagues = append(leagues, entry)
+	}
+	doc := map[string]any{
+		"schemaVersion": output.SchemaVersion,
+		"command":       "sync",
+		"league":        "all",
+		"synced":        total,
+		"ok":            ok,
+		"leagues":       leagues,
+		"generatedAt":   now.Format(time.RFC3339),
+	}
+	enc := json.NewEncoder(c.Out)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(doc)
 }
 
 func adapterSeason(a adapter.Adapter) string {
@@ -334,7 +501,7 @@ func (c *CLI) printSyncJSON(league model.OrganizationID, a adapter.Adapter, n in
 func (c *CLI) runMatches(args []string) int {
 	fs := flag.NewFlagSet("matches", flag.ContinueOnError)
 	fs.SetOutput(c.Err)
-	leagueFlag := fs.String("league", string(model.DefaultOrganization), "organization id")
+	leagueFlag := fs.String("league", "", "organization id (default: all leagues)")
 	tzFlag := fs.String("timezone", model.DefaultTimezone, "IANA timezone")
 	todayFlag := fs.Bool("today", false, "today's matches")
 	tomorrowFlag := fs.Bool("tomorrow", false, "tomorrow's matches")
@@ -348,7 +515,7 @@ func (c *CLI) runMatches(args []string) int {
 		fmt.Fprintf(c.Err, "kickoff matches: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	league, err := parseLeague(*leagueFlag)
+	leagues, err := resolveLeagues(*leagueFlag)
 	if err != nil {
 		fmt.Fprintf(c.Err, "kickoff matches: %v\n", err)
 		return exitUsage
@@ -385,9 +552,9 @@ func (c *CLI) runMatches(args []string) int {
 	}
 	c.CacheDir = *cacheDir
 	now := c.Now()
-	snap, ok, err := c.loadStore(league)
-	if err != nil || !ok {
-		return c.noCache("matches", league, *tzFlag, *jsonFlag, err)
+	loaded := c.loadLeagueCaches(leagues)
+	if len(loaded) == 0 {
+		return c.noCache("matches", leagues, *tzFlag, *jsonFlag, nil)
 	}
 	var start, end time.Time
 	if tomorrow {
@@ -396,14 +563,25 @@ func (c *CLI) runMatches(args []string) int {
 	} else {
 		start, end = query.DayWindow(now, loc, days)
 	}
-	filtered := query.InRange(query.ForLeague(snap.Matches, league), start, end)
-	filters := output.Filters{League: string(league), Timezone: *tzFlag, Days: &days, Tomorrow: tomorrow}
+	// One InRange call over the merged leagues keeps global kickoff order.
+	filtered := query.InRange(leagueMatches(loaded), start, end)
+	filters := output.Filters{League: leagueFilterName(leagues), Timezone: *tzFlag, Days: &days, Tomorrow: tomorrow}
 	if *jsonFlag {
-		c.printEnvelope("matches", filtered, filters, snap, *tzFlag, now)
+		if len(leagues) == 1 {
+			c.printEnvelope("matches", filtered, filters, loaded[0].snap, *tzFlag, now)
+		} else {
+			c.printMultiEnvelope("matches", filtered, filters, loaded, *tzFlag, now)
+		}
 		return exitOK
 	}
-	fmt.Fprint(c.Out, output.Table(withLocation(filtered, loc), loc))
-	c.warnIfStale(snap, now)
+	if len(leagues) == 1 {
+		fmt.Fprint(c.Out, output.Table(withLocation(filtered, loc), loc))
+	} else {
+		fmt.Fprint(c.Out, output.TableWithLeague(filtered, loc))
+	}
+	for _, l := range loaded {
+		c.warnIfStale(l.snap, now)
+	}
 	return exitOK
 }
 
@@ -502,7 +680,11 @@ func (c *CLI) runCalendar(args []string) int {
 	} else {
 		snap, ok, loadErr := c.loadStore(leagueID)
 		if loadErr != nil || !ok {
-			return c.noCache("calendar", leagueID, *tzFlag, false, loadErr)
+			cfg, cfgErr := league.ByID(leagueID)
+			if cfgErr != nil {
+				cfg = league.League{ID: leagueID}
+			}
+			return c.noCache("calendar", []league.League{cfg}, *tzFlag, false, loadErr)
 		}
 		matches = query.InRange(query.ForLeague(snap.Matches, leagueID), start, end)
 		snapshots = append(snapshots, snap)
@@ -554,7 +736,7 @@ func (c *CLI) runCalendar(args []string) int {
 func (c *CLI) runNext(args []string) int {
 	fs := flag.NewFlagSet("next", flag.ContinueOnError)
 	fs.SetOutput(c.Err)
-	leagueFlag := fs.String("league", string(model.DefaultOrganization), "organization id")
+	leagueFlag := fs.String("league", "", "organization id (default: all leagues)")
 	tzFlag := fs.String("timezone", model.DefaultTimezone, "IANA timezone")
 	teamFlag := fs.String("team", "", "team name")
 	jsonFlag := fs.Bool("json", false, "JSON output")
@@ -570,7 +752,7 @@ func (c *CLI) runNext(args []string) int {
 		fmt.Fprintf(c.Err, "kickoff next: --team is required\n")
 		return exitUsage
 	}
-	league, err := parseLeague(*leagueFlag)
+	leagues, err := resolveLeagues(*leagueFlag)
 	if err != nil {
 		fmt.Fprintf(c.Err, "kickoff next: %v\n", err)
 		return exitUsage
@@ -582,38 +764,51 @@ func (c *CLI) runNext(args []string) int {
 	}
 	c.CacheDir = *cacheDir
 	now := c.Now()
-	snap, ok, err := c.loadStore(league)
-	if err != nil || !ok {
-		return c.noCache("next", league, *tzFlag, *jsonFlag, err)
+	loaded := c.loadLeagueCaches(leagues)
+	if len(loaded) == 0 {
+		return c.noCache("next", leagues, *tzFlag, *jsonFlag, nil)
 	}
-	leagueMatches := query.ForLeague(snap.Matches, league)
-	teamMatches := query.ForTeam(leagueMatches, *teamFlag)
+	all := leagueMatches(loaded)
+	filters := output.Filters{League: leagueFilterName(leagues), Timezone: *tzFlag, Team: *teamFlag}
+	teamMatches := query.ForTeam(all, *teamFlag)
 	if len(teamMatches) == 0 {
 		msg := fmt.Sprintf("kickoff next: team %q not found", *teamFlag)
-		if sug := suggestTeams(leagueMatches, *teamFlag); len(sug) > 0 {
+		if sug := suggestTeams(all, *teamFlag); len(sug) > 0 {
 			msg += fmt.Sprintf(" (did you mean: %s?)", strings.Join(sug, ", "))
 		}
 		if *jsonFlag {
-			c.printEnvelope("next", []model.Match{}, output.Filters{League: string(league), Timezone: *tzFlag, Team: *teamFlag}, snap, *tzFlag, now)
+			if len(leagues) == 1 {
+				c.printEnvelope("next", []model.Match{}, filters, loaded[0].snap, *tzFlag, now)
+			} else {
+				c.printMultiEnvelope("next", []model.Match{}, filters, loaded, *tzFlag, now)
+			}
 		}
 		fmt.Fprintln(c.Err, msg)
 		return exitData
 	}
-	next := query.NextForTeam(leagueMatches, *teamFlag, now.UTC())
+	next := query.NextForTeam(all, *teamFlag, now.UTC())
 	var out []model.Match
 	if next != nil {
 		out = []model.Match{*next}
 	}
 	if *jsonFlag {
-		c.printEnvelope("next", out, output.Filters{League: string(league), Timezone: *tzFlag, Team: *teamFlag}, snap, *tzFlag, now)
+		if len(leagues) == 1 {
+			c.printEnvelope("next", out, filters, loaded[0].snap, *tzFlag, now)
+		} else {
+			c.printMultiEnvelope("next", out, filters, loaded, *tzFlag, now)
+		}
 		return exitOK
 	}
 	if next == nil {
 		fmt.Fprintf(c.Out, "No upcoming match for %s.\n", *teamFlag)
-	} else {
+	} else if len(leagues) == 1 {
 		fmt.Fprint(c.Out, output.Table(withLocation(out, loc), loc))
+	} else {
+		fmt.Fprint(c.Out, output.TableWithLeague(out, loc))
 	}
-	c.warnIfStale(snap, now)
+	for _, l := range loaded {
+		c.warnIfStale(l.snap, now)
+	}
 	return exitOK
 }
 
@@ -655,18 +850,25 @@ func (c *CLI) loadStore(league model.OrganizationID) (storage.Snapshot, bool, er
 	return store.Load()
 }
 
-// noCache handles missing/corrupt cache: text error on stderr (exit 1),
-// or a parseable hasCache=false envelope in --json mode (exit 1).
-func (c *CLI) noCache(command string, league model.OrganizationID, tz string, asJSON bool, loadErr error) int {
+// noCache handles missing/unreadable caches: text hint on stderr
+// (exit 1), or a parseable hasCache=false envelope in --json mode
+// (exit 1). The hint always names the exact sync command that fixes it.
+func (c *CLI) noCache(command string, leagues []league.League, tz string, asJSON bool, loadErr error) int {
 	if asJSON {
 		snap := storage.Snapshot{}
-		c.printEnvelope(command, []model.Match{}, output.Filters{League: string(league), Timezone: tz}, snap, tz, c.Now())
+		c.printEnvelope(command, []model.Match{}, output.Filters{League: leagueFilterName(leagues), Timezone: tz}, snap, tz, c.Now())
 	}
-	if loadErr != nil {
-		fmt.Fprintf(c.Err, "kickoff %s: cache unreadable (%v); run 'kickoff sync' to refresh\n", command, loadErr)
-	} else {
-		fmt.Fprintf(c.Err, "kickoff %s: no cached data; run 'kickoff sync' first\n", command)
+	if len(leagues) == 1 {
+		if loadErr != nil {
+			fmt.Fprintf(c.Err, "kickoff %s: cache unreadable (%v); run 'kickoff sync --league %s' to refresh\n",
+				command, loadErr, leagues[0].ID)
+		} else {
+			fmt.Fprintf(c.Err, "kickoff %s: no cached data; run 'kickoff sync --league %s' first\n",
+				command, leagues[0].ID)
+		}
+		return exitData
 	}
+	fmt.Fprintf(c.Err, "kickoff %s: no cached data; run 'kickoff sync' to fetch all leagues\n", command)
 	return exitData
 }
 
@@ -711,6 +913,75 @@ func aURL(snap storage.Snapshot, leagueID string) string {
 		return snap.Source.SourceURL
 	}
 	return leagueFeedURL(leagueID)
+}
+
+// printMultiEnvelope prints a query envelope merged from several league
+// caches (filters.league is "all"). Freshness is an OR-aggregate:
+// hasCache when any cache loaded, stale when any loaded cache is stale,
+// ageSeconds tracking the stalest success. Source carries the stalest
+// snapshot's provenance — the weakest link, never the freshest — and
+// organizations lists exactly the leagues included, so agents can tell
+// partial coverage (some leagues skipped, see stderr) from full.
+func (c *CLI) printMultiEnvelope(command string, matches []model.Match, filters output.Filters, loaded []loadedLeague, tz string, now time.Time) {
+	if matches == nil {
+		matches = []model.Match{}
+	}
+	snaps := make([]storage.Snapshot, 0, len(loaded))
+	for _, l := range loaded {
+		snaps = append(snaps, l.snap)
+	}
+	var (
+		hasCache  bool
+		stale     bool
+		pick      *storage.Snapshot
+		pickKnown bool
+		pickAge   time.Duration
+		maxAge    *int64
+	)
+	for i := range snaps {
+		s := &snaps[i]
+		if s.Source.LastSuccessfulCheck != nil || len(matches) > 0 || s.Source.LastAttemptAt != nil {
+			hasCache = true
+		}
+		if storage.IsStale(*s, now.UTC()) {
+			stale = true
+		}
+		age := model.AgeSinceSuccess(s.Source, now.UTC())
+		if s.Source.LastSuccessfulCheck != nil {
+			secs := int64(now.UTC().Sub(*s.Source.LastSuccessfulCheck) / time.Second)
+			if maxAge == nil || secs > *maxAge {
+				v := secs
+				maxAge = &v
+			}
+		}
+		// Stalest wins; never-synced (age < 0) beats every success.
+		if !pickKnown || (age < 0 && pickAge >= 0) || (age >= 0 && pickAge >= 0 && age > pickAge) {
+			pick, pickKnown, pickAge = s, true, age
+		}
+	}
+	src := output.SourceInfo{}
+	if pick != nil {
+		src = output.SourceInfo{
+			URL: pick.Source.SourceURL, Season: pick.Source.Season,
+			LastSuccessfulCheck: pick.Source.LastSuccessfulCheck,
+			LastAttemptAt:       pick.Source.LastAttemptAt,
+			LastAttemptError:    pick.Source.LastAttemptError,
+		}
+	}
+	env := output.Envelope{
+		SchemaVersion: output.SchemaVersion,
+		Command:       command,
+		Matches:       matches,
+		Filters:       filters,
+		Timezone:      tz,
+		Source:        src,
+		Freshness:     output.Freshness{HasCache: hasCache, AgeSeconds: maxAge, Stale: stale},
+		Organizations: leagueOrganizations(loaded),
+		GeneratedAt:   now.UTC(),
+	}
+	enc := json.NewEncoder(c.Out)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(env)
 }
 
 // leagueFeedURL resolves the feed address for an envelope whose snapshot

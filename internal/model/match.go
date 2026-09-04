@@ -25,7 +25,9 @@ const (
 	// OrganizationSuperLig is the Turkish Süper Lig.
 	OrganizationSuperLig OrganizationID = "super-lig"
 
-	// DefaultOrganization is used when --league is omitted.
+	// DefaultOrganization is the fallback for the few commands that
+	// still default to one league (calendar); matches/next/sync
+	// default to all leagues when --league is omitted.
 	DefaultOrganization = OrganizationPremierLeague
 
 	// DefaultTimezone is used when --timezone is omitted.

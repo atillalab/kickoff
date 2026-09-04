@@ -1,19 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Run `kickoff sync` once a day (TODO §4).
+<!-- Run `kickoff sync` once a day: without --league it refreshes every
+     league (TODO §4).
      Install: cp docs/launchd/com.atillalab.kickoff.sync.plist ~/Library/LaunchAgents/
               launchctl load ~/Library/LaunchAgents/com.atillalab.kickoff.sync.plist
-     Adjust the kickoff binary path to your `go install` location. -->
+     Adjust the kickoff binary path to your Homebrew location. -->
 <plist version="1.0">
 <dict>
     <key>Label</key>
     <string>com.atillalab.kickoff.sync</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/atilla/go/bin/kickoff</string>
+        <string>/opt/homebrew/bin/kickoff</string>
         <string>sync</string>
-        <string>--league</string>
-        <string>premier-league</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>

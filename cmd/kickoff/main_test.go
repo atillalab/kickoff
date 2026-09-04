@@ -368,3 +368,170 @@ func TestCachesAreSeparatedByLeague(t *testing.T) {
 		}
 	}
 }
+
+func allFiveFeeds() map[model.OrganizationID]string {
+	return map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:    testFeed,
+		model.OrganizationChampionsLeague:  uclTestFeed,
+		model.OrganizationEuropaLeague:     uclTestFeed,
+		model.OrganizationConferenceLeague: uclTestFeed,
+		model.OrganizationSuperLig:         testFeed,
+	}
+}
+
+func TestMatchesDefaultAllLeagues(t *testing.T) {
+	feeds := map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:   testFeed,
+		model.OrganizationChampionsLeague: uclTestFeed,
+	}
+	c, out, _ := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--league", "premier-league"}); code != 0 {
+		t.Fatal("pl sync")
+	}
+	if code := c.Run([]string{"sync", "--league", "champions-league"}); code != 0 {
+		t.Fatal("ucl sync")
+	}
+	out.Reset()
+	// No --league: premier Sep 4-5 (x2) plus UCL Sep 9 (x1) in a 7-day window.
+	if code := c.Run([]string{"matches", "--days", "7", "--json"}); code != 0 {
+		t.Fatalf("matches exit=%d", code)
+	}
+	doc := decodeJSON(t, out)
+	matches, _ := doc["matches"].([]any)
+	if len(matches) != 3 {
+		t.Fatalf("want 3 merged matches, got %d", len(matches))
+	}
+	if doc["filters"].(map[string]any)["league"] != "all" {
+		t.Errorf("filters.league should be all: %v", doc["filters"])
+	}
+	orgs, _ := doc["organizations"].([]any)
+	if len(orgs) != 2 {
+		t.Errorf("organizations should list the 2 loaded leagues: %v", doc)
+	}
+	seen := map[string]bool{}
+	for _, m := range matches {
+		seen[m.(map[string]any)["organization"].(string)] = true
+	}
+	if !seen["premier-league"] || !seen["champions-league"] {
+		t.Errorf("merged matches should span both leagues: %v", seen)
+	}
+	// Global kickoff order across leagues.
+	first := matches[0].(map[string]any)["startTime"].(string)
+	last := matches[2].(map[string]any)["startTime"].(string)
+	if first > last {
+		t.Errorf("matches not in kickoff order: %s > %s", first, last)
+	}
+}
+
+func TestMatchesSkipsMissingCacheWithHint(t *testing.T) {
+	feeds := map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:   testFeed,
+		model.OrganizationChampionsLeague: uclTestFeed,
+	}
+	c, out, errBuf := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--league", "premier-league"}); code != 0 {
+		t.Fatal("pl sync")
+	}
+	out.Reset()
+	// Only premier cached: exit 0 with premier rows plus a hint per
+	// missing league telling exactly what to run.
+	if code := c.Run([]string{"matches", "--today"}); code != 0 {
+		t.Fatalf("matches exit=%d, want 0", code)
+	}
+	if !bytes.Contains(out.Bytes(), []byte("LEAGUE")) || !bytes.Contains(out.Bytes(), []byte("Arsenal")) {
+		t.Errorf("multi table should label leagues and list Arsenal:\n%s", out.String())
+	}
+	err := errBuf.String()
+	if !bytes.Contains([]byte(err), []byte("skipping")) ||
+		!bytes.Contains([]byte(err), []byte("kickoff sync --league champions-league")) {
+		t.Errorf("stderr should hint the missing league sync:\n%s", err)
+	}
+}
+
+func TestMatchesNoCacheHint(t *testing.T) {
+	c, _, errBuf := newTestCLI(t, testFeed)
+	if code := c.Run([]string{"matches", "--today"}); code != 1 {
+		t.Fatalf("exit=%d, want 1", code)
+	}
+	if !bytes.Contains(errBuf.Bytes(), []byte("run 'kickoff sync'")) {
+		t.Errorf("stderr should name the fix:\n%s", errBuf.String())
+	}
+}
+
+func TestSyncAllDefaults(t *testing.T) {
+	c, out, _ := multiLeagueCLI(t, allFiveFeeds())
+	if code := c.Run([]string{"sync"}); code != 0 {
+		t.Fatalf("bare sync exit=%d", code)
+	}
+	entries, err := os.ReadDir(c.CacheDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 5 {
+		t.Fatalf("want 5 cache files, got %v", entries)
+	}
+	if !bytes.Contains(out.Bytes(), []byte("Synced")) {
+		t.Errorf("sync should report per league:\n%s", out.String())
+	}
+}
+
+func TestSyncAllPartialFailure(t *testing.T) {
+	// Only premier has a feed; the other four leagues fail.
+	feeds := map[model.OrganizationID]string{model.OrganizationPremierLeague: testFeed}
+	c, _, errBuf := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync"}); code != 1 {
+		t.Fatalf("partial sync exit=%d, want 1", code)
+	}
+	if _, err := os.Stat(filepath.Join(c.CacheDir, "epl-2026.json")); err != nil {
+		t.Errorf("premier cache should still be written: %v", err)
+	}
+	if !bytes.Contains(errBuf.Bytes(), []byte("champions-league")) {
+		t.Errorf("stderr should name failed leagues:\n%s", errBuf.String())
+	}
+}
+
+func TestSyncAllJSON(t *testing.T) {
+	feeds := map[model.OrganizationID]string{model.OrganizationPremierLeague: testFeed}
+	c, out, _ := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--json"}); code != 1 {
+		t.Fatalf("partial sync exit=%d, want 1", code)
+	}
+	doc := decodeJSON(t, out)
+	if doc["command"] != "sync" || doc["league"] != "all" || doc["ok"] != false {
+		t.Errorf("sync summary header: %v", doc)
+	}
+	leagues, _ := doc["leagues"].([]any)
+	if len(leagues) != 5 {
+		t.Fatalf("want per-league entries for all 5, got %v", doc)
+	}
+}
+
+func TestNextAcrossLeagues(t *testing.T) {
+	feeds := map[model.OrganizationID]string{
+		model.OrganizationPremierLeague:   testFeed,
+		model.OrganizationChampionsLeague: uclTestFeed,
+	}
+	c, out, _ := multiLeagueCLI(t, feeds)
+	if code := c.Run([]string{"sync", "--league", "premier-league"}); code != 0 {
+		t.Fatal("pl sync")
+	}
+	if code := c.Run([]string{"sync", "--league", "champions-league"}); code != 0 {
+		t.Fatal("ucl sync")
+	}
+	out.Reset()
+	// No --league: Galatasaray's UCL game is found without naming the league.
+	if code := c.Run([]string{"next", "--team", "Galatasaray", "--json"}); code != 0 {
+		t.Fatalf("next exit=%d", code)
+	}
+	doc := decodeJSON(t, out)
+	matches, _ := doc["matches"].([]any)
+	if len(matches) != 1 {
+		t.Fatalf("want 1 match, got %v", doc)
+	}
+	if matches[0].(map[string]any)["organization"] != "champions-league" {
+		t.Errorf("cross-league next should find the UCL game: %v", matches[0])
+	}
+	if doc["filters"].(map[string]any)["league"] != "all" {
+		t.Errorf("filters.league should be all: %v", doc["filters"])
+	}
+}

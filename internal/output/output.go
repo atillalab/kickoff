@@ -82,6 +82,26 @@ func Table(matches []model.Match, loc *time.Location) string {
 	return b.String()
 }
 
+// TableWithLeague renders matches from several leagues for humans,
+// adding a LEAGUE column that carries the organization id. Times are
+// shown in loc; unknown kickoffs show "TBD".
+func TableWithLeague(matches []model.Match, loc *time.Location) string {
+	if len(matches) == 0 {
+		return "No matches found.\n"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%-16s  %-18s  %-20s  %-20s  %s\n", "DATE", "LEAGUE", "HOME", "AWAY", "STATUS")
+	for _, m := range matches {
+		date := "TBD"
+		if m.HasKnownStartTime() {
+			date = m.StartTime.In(loc).Format("Jan 02 15:04")
+		}
+		fmt.Fprintf(&b, "%-16s  %-18s  %-20s  %-20s  %s\n",
+			date, truncate(string(m.Organization), 18), truncate(m.Home.Name, 20), truncate(m.Away.Name, 20), m.Status)
+	}
+	return b.String()
+}
+
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s

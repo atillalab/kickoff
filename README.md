@@ -40,10 +40,7 @@ go install github.com/atillalab/kickoff/cmd/kickoff@v0.2.0
 ## Kullanım
 
 ```bash
-kickoff sync --league premier-league
-kickoff sync --league champions-league
-kickoff sync --league europa-league
-kickoff sync --league conference-league
+kickoff sync
 kickoff sync --league super-lig
 kickoff matches --today
 kickoff calendar --today --league super-lig --open
@@ -59,8 +56,10 @@ kickoff leagues
 
 Her ligin önbelleği ayrı dosyadadır (`epl-2026.json`,
 `champions-league-2026.json`, `europa-league-2026.json`,
-`conference-league-2026.json`, `super-lig-2026.json`); her lig için
-ayrı `sync` gerekir.
+`conference-league-2026.json`, `super-lig-2026.json`); bayraksız
+`kickoff sync` hepsini günceller, `--league` tek lige indirir.
+Bayraksız `matches`/`next` tüm ligleri birleştirir; önbelleği olmayan
+lig stderr uyarısıyla atlanır ve hangi `sync` komutunun gerektiği yazılır.
 
 `calendar` komutu seçilen gün aralığını Apple Takvim’in açabildiği `.ics`
 dosyasına aktarır. Varsayılan dosya adı `kickoff-matches-YYYY-MM-DD.ics`
@@ -71,8 +70,8 @@ maçlar dışarıda bırakılır.
 `--all-leagues` tüm desteklenen liglerin önbelleklerini birleştirir;
 `--select` maçları numaralandırıp seçim ister. `1`, `1,3` veya `1-3`
 gibi seçimler yapılabilir.
-Varsayılan organizasyon Premier League, varsayılan saat dilimi
-`Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
+Bayrak verilmezse tüm ligler sorgulanır (`--league` tek lige filtreler),
+varsayılan saat dilimi `Europe/Istanbul`’dur. `--days 7`, seçilen saat diliminde bugün dahil
 yedi takvim gününü kapsar. Çıkış kodları: `0` başarı (boş sonuç dahil),
 `1` veri/çalışma hatası (önbellek yok, eşitleme başarısız, takım
 bulunamadı), `2` kullanım hatası. `--json` modunda stdout yalnızca
