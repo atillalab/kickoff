@@ -162,11 +162,11 @@ func (c *CLI) Run(args []string) int {
 
 func (c *CLI) commandUsage(cmd string) int {
 	help := map[string]string{
-		"sync":    "kickoff sync [--league premier-league]\n\nFetch the source feed and update the local JSON cache atomically.\nOn failure the last good cache is preserved.\n",
-		"matches": "kickoff matches [--today|--days N] [--league L] [--timezone TZ] [--json]\n\nList matches in N local calendar days starting today (default 1).\n",
+		"sync":     "kickoff sync [--league premier-league]\n\nFetch the source feed and update the local JSON cache atomically.\nOn failure the last good cache is preserved.\n",
+		"matches":  "kickoff matches [--today|--days N] [--league L] [--timezone TZ] [--json]\n\nList matches in N local calendar days starting today (default 1).\n",
 		"calendar": "kickoff calendar [--today|--days N] [--all-leagues|--league L] [--timezone TZ] [--select] [--output FILE] [--open]\n\nExport matches with known kickoff times as an Apple Calendar .ics file.\n",
-		"next":    "kickoff next --team NAME [--league L] [--timezone TZ] [--json]\n\nShow the team's next scheduled match at or after now.\n",
-		"leagues": "kickoff leagues [--json]\n\nList supported organizations.\n",
+		"next":     "kickoff next --team NAME [--league L] [--timezone TZ] [--json]\n\nShow the team's next scheduled match at or after now.\n",
+		"leagues":  "kickoff leagues [--json]\n\nList supported organizations.\n",
 	}
 	if h, ok := help[cmd]; ok {
 		fmt.Fprint(c.Out, h)
@@ -422,22 +422,43 @@ func (c *CLI) runCalendar(args []string) int {
 	allFlag := fs.Bool("all-leagues", false, "include all supported leagues")
 	selectFlag := fs.Bool("select", false, "interactively select matches")
 	cacheDir := fs.String("cache-dir", c.CacheDir, "cache directory")
-	if err := fs.Parse(args); err != nil { return exitUsage }
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(c.Err, "kickoff calendar: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
 	leagueExplicit := false
-	fs.Visit(func(f *flag.Flag) { if f.Name == "league" { leagueExplicit = true } })
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "league" {
+			leagueExplicit = true
+		}
+	})
 	leagueID, err := parseLeague(*leagueFlag)
-	if err != nil { fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err); return exitUsage }
-	if *allFlag && leagueExplicit { fmt.Fprintln(c.Err, "kickoff calendar: --all-leagues and --league are mutually exclusive"); return exitUsage }
+	if err != nil {
+		fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err)
+		return exitUsage
+	}
+	if *allFlag && leagueExplicit {
+		fmt.Fprintln(c.Err, "kickoff calendar: --all-leagues and --league are mutually exclusive")
+		return exitUsage
+	}
 	loc, err := parseLocation(*tzFlag)
-	if err != nil { fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err); return exitUsage }
+	if err != nil {
+		fmt.Fprintf(c.Err, "kickoff calendar: %v\n", err)
+		return exitUsage
+	}
 	set := 0
-	if *todayFlag { set++ }
-	if *tomorrowFlag { set++ }
-	if *daysFlag >= 0 { set++ }
+	if *todayFlag {
+		set++
+	}
+	if *tomorrowFlag {
+		set++
+	}
+	if *daysFlag >= 0 {
+		set++
+	}
 	if set > 1 {
 		fmt.Fprintln(c.Err, "kickoff calendar: --today, --tomorrow and --days are mutually exclusive")
 		return exitUsage
@@ -448,8 +469,13 @@ func (c *CLI) runCalendar(args []string) int {
 	if *tomorrowFlag {
 		start, end = query.SingleDayWindow(now, loc, 1)
 	} else {
-		if *daysFlag >= 0 { days = *daysFlag }
-		if days < 1 { fmt.Fprintln(c.Err, "kickoff calendar: --days must be >= 1"); return exitUsage }
+		if *daysFlag >= 0 {
+			days = *daysFlag
+		}
+		if days < 1 {
+			fmt.Fprintln(c.Err, "kickoff calendar: --days must be >= 1")
+			return exitUsage
+		}
 		start, end = query.DayWindow(now, loc, days)
 	}
 	c.CacheDir = *cacheDir
@@ -457,25 +483,55 @@ func (c *CLI) runCalendar(args []string) int {
 	var snapshots []storage.Snapshot
 	if *allFlag {
 		for _, cfg := range league.Supported() {
-			store, storeErr := c.storeFor(cfg.ID); if storeErr != nil { continue }
+			store, storeErr := c.storeFor(cfg.ID)
+			if storeErr != nil {
+				continue
+			}
 			snap, exists, loadErr := store.Load()
-			if loadErr != nil || !exists { fmt.Fprintf(c.Err, "warning: skipping %s (run 'kickoff sync --league %s')\n", cfg.Name, cfg.ID); continue }
-			matches = append(matches, query.InRange(query.ForLeague(snap.Matches, cfg.ID), start, end)...); snapshots = append(snapshots, snap)
+			if loadErr != nil || !exists {
+				fmt.Fprintf(c.Err, "warning: skipping %s (run 'kickoff sync --league %s')\n", cfg.Name, cfg.ID)
+				continue
+			}
+			matches = append(matches, query.InRange(query.ForLeague(snap.Matches, cfg.ID), start, end)...)
+			snapshots = append(snapshots, snap)
 		}
-		if len(snapshots) == 0 { fmt.Fprintln(c.Err, "kickoff calendar: no league caches available"); return exitData }
+		if len(snapshots) == 0 {
+			fmt.Fprintln(c.Err, "kickoff calendar: no league caches available")
+			return exitData
+		}
 	} else {
-		snap, ok, loadErr := c.loadStore(leagueID); if loadErr != nil || !ok { return c.noCache("calendar", leagueID, *tzFlag, false, loadErr) }
-		matches = query.InRange(query.ForLeague(snap.Matches, leagueID), start, end); snapshots = append(snapshots, snap)
+		snap, ok, loadErr := c.loadStore(leagueID)
+		if loadErr != nil || !ok {
+			return c.noCache("calendar", leagueID, *tzFlag, false, loadErr)
+		}
+		matches = query.InRange(query.ForLeague(snap.Matches, leagueID), start, end)
+		snapshots = append(snapshots, snap)
 	}
 	if *selectFlag && len(matches) > 0 {
-		for i, m := range matches { fmt.Fprintf(c.Out, "[%d] %s — %s — %s\n", i+1, m.Organization, m.StartTime.In(loc).Format("15:04"), m.Home.Name+" - "+m.Away.Name) }
+		for i, m := range matches {
+			fmt.Fprintf(c.Out, "[%d] %s — %s — %s\n", i+1, m.Organization, m.StartTime.In(loc).Format("15:04"), m.Home.Name+" - "+m.Away.Name)
+		}
 		fmt.Fprint(c.Out, "Seçilecek maçlar (örn. 1,3): ")
-		line, scanErr := bufio.NewReader(c.In).ReadString('\n'); if scanErr != nil && strings.TrimSpace(line) == "" { fmt.Fprintln(c.Err, "kickoff calendar: selection input failed"); return exitUsage }
-		chosen, parseErr := calendar.ParseSelection(line, len(matches)); if parseErr != nil { fmt.Fprintf(c.Err, "kickoff calendar: %v\n", parseErr); return exitUsage }
-		selected := make([]model.Match, 0, len(chosen)); for _, n := range chosen { selected = append(selected, matches[n-1]) }; matches = selected
+		line, scanErr := bufio.NewReader(c.In).ReadString('\n')
+		if scanErr != nil && strings.TrimSpace(line) == "" {
+			fmt.Fprintln(c.Err, "kickoff calendar: selection input failed")
+			return exitUsage
+		}
+		chosen, parseErr := calendar.ParseSelection(line, len(matches))
+		if parseErr != nil {
+			fmt.Fprintf(c.Err, "kickoff calendar: %v\n", parseErr)
+			return exitUsage
+		}
+		selected := make([]model.Match, 0, len(chosen))
+		for _, n := range chosen {
+			selected = append(selected, matches[n-1])
+		}
+		matches = selected
 	}
 	path := *outputFlag
-	if path == "" { path = "kickoff-matches-" + now.In(loc).Format("2006-01-02") + ".ics" }
+	if path == "" {
+		path = "kickoff-matches-" + now.In(loc).Format("2006-01-02") + ".ics"
+	}
 	if err := os.WriteFile(path, []byte(calendar.Render(matches, now)), 0644); err != nil {
 		fmt.Fprintf(c.Err, "kickoff calendar: write %s: %v\n", path, err)
 		return exitData
@@ -487,7 +543,9 @@ func (c *CLI) runCalendar(args []string) int {
 		}
 	}
 	fmt.Fprintf(c.Out, "Exported %d matches to %s\n", len(matches), path)
-	for _, snap := range snapshots { c.warnIfStale(snap, now) }
+	for _, snap := range snapshots {
+		c.warnIfStale(snap, now)
+	}
 	return exitOK
 }
 

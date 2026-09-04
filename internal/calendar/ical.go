@@ -16,7 +16,9 @@ func Render(matches []model.Match, generatedAt time.Time) string {
 	b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//atillalab/kickoff//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n")
 	stamp := generatedAt.UTC().Format("20060102T150405Z")
 	for _, m := range matches {
-		if !m.HasKnownStartTime() { continue }
+		if !m.HasKnownStartTime() {
+			continue
+		}
 		start := m.StartTime.UTC()
 		b.WriteString("BEGIN:VEVENT\r\n")
 		b.WriteString("UID:" + escape(m.ID) + "@kickoff\r\n")
