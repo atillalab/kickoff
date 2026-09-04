@@ -29,6 +29,11 @@ default-all); eksik önbellekte stderr hint'i (`run 'kickoff sync ...'`),
 çoklu tabloda `LEAGUE` kolonu, JSON'da `filters.league: "all"` +
 `organizations`. AGENT.md'e maintainer/versioning kuralı eklendi.
 
+## Sürüm durumu — 2026-09-04 (v0.4.0)
+
+UEFA Uluslar Ligi desteği, ESPN herkese açık JSON adaptörü ve saniyesiz
+ISO-8601 başlangıç zamanlarının ayrıştırılması eklendi.
+
 ## 1. GitHub ve proje kurulumu
 
 - [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.
@@ -114,10 +119,11 @@ default-all); eksik önbellekte stderr hint'i (`run 'kickoff sync ...'`),
 - [x] UEFA Avrupa Ligi'ni aynı yapıyla ekle (`europa-league-2026`, 144 kayıt, lig aşaması, 2026-09-16..2027-01-28).
 - [x] UEFA Konferans Ligi'ni aynı yapıyla ekle (`conference-league-2026`, 108 kayıt, lig aşaması, 2026-10-15..2026-12-17).
 - [x] Süper Lig'i aynı yapıyla ekle (`super-lig-2026`, 306 kayıt, 34 tur x 9, 2026-08-14..2027-05-22).
+- [x] UEFA Uluslar Ligi'ni ekle (`nations-league`, ESPN'in herkese açık `uefa.nations` scoreboard JSON kaynağı; 2026/27 sezonu).
 
 ## Daha sonra
 
-- [ ] İkinci organizasyonu farklı bir kaynak/formatla ekleyerek adaptör yapısını doğrula.
+- [x] İkinci organizasyonu farklı bir kaynak/formatla ekleyerek adaptör yapısını doğrula (ESPN scoreboard JSON).
 - [ ] ICS ve diğer API formatları için adaptörler ekle.
 - [x] Bayraksız `matches`/`next`/`sync` tüm ligleri kapsar (configsiz
   default-all, 2026-09-04 kararı); ayrı takip listesi/config ihtiyacı kalktı.

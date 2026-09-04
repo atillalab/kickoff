@@ -115,6 +115,8 @@ kickoff next --team Arsenal --json
   have no explicit flag upstream; reschedules appear as changed `startTime`
   under a stable `id`. Champions League, Europa League and Conference
   League feeds cover the league phase only (no qualifiers or knockout ties).
+  UEFA Nations League fixtures are fetched from ESPN's public `uefa.nations`
+  scoreboard JSON endpoint and use ESPN event IDs as source IDs.
 
 ## Maintainer notes (versioning — always apply after behavior changes)
 

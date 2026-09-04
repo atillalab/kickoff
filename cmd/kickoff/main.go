@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/atillalab/kickoff/internal/adapter"
+	"github.com/atillalab/kickoff/internal/adapter/espn"
 	"github.com/atillalab/kickoff/internal/adapter/fixturedownload"
 	"github.com/atillalab/kickoff/internal/calendar"
 	"github.com/atillalab/kickoff/internal/league"
@@ -180,6 +181,14 @@ func defaultAdapter(leagueID model.OrganizationID) (adapter.Adapter, error) {
 	l, err := league.ByID(leagueID)
 	if err != nil {
 		return nil, err
+	}
+	if l.Provider == "espn" {
+		return espn.New(espn.Config{
+			Organization: l.ID,
+			FeedURL:      l.FeedURL,
+			SeasonSlug:   l.SeasonSlug,
+			Season:       l.Season,
+		}), nil
 	}
 	return fixturedownload.New(fixturedownload.Config{
 		Organization: l.ID,

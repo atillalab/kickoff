@@ -8,8 +8,15 @@ import (
 
 func TestSupportedHasAllLeagues(t *testing.T) {
 	ls := Supported()
-	if len(ls) != 5 {
-		t.Fatalf("got %d leagues, want 5", len(ls))
+	if len(ls) != 6 {
+		t.Fatalf("got %d leagues, want 6", len(ls))
+	}
+	nl, err := ByID(model.OrganizationNationsLeague)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nl.Name != "UEFA Nations League" || nl.Provider != "espn" || nl.SeasonSlug != "nations-league-2026" || nl.Season != "2026-2027" {
+		t.Errorf("unexpected Nations League config: %+v", nl)
 	}
 	ucl, err := ByID(model.OrganizationChampionsLeague)
 	if err != nil {

@@ -23,11 +23,23 @@ type League struct {
 	SeasonSlug string
 	// Season is the normalized label stored on matches, e.g. "2026-2027".
 	Season string
+	// Provider selects the adapter for this organization.
+	Provider string
 }
 
 // Supported lists every queryable organization/season, sorted by ID.
 func Supported() []League {
 	out := []League{
+		{
+			ID:   model.OrganizationNationsLeague,
+			Name: "UEFA Nations League",
+			// ESPN's public scoreboard API exposes the UEFA Nations League
+			// under the uefa.nations slug; no API key is required.
+			FeedURL:    "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard?dates=20260901-20270731&limit=1000",
+			SeasonSlug: "nations-league-2026",
+			Season:     "2026-2027",
+			Provider:   "espn",
+		},
 		{
 			ID:   model.OrganizationChampionsLeague,
 			Name: "UEFA Champions League",

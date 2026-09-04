@@ -249,8 +249,8 @@ func TestLeaguesJSON(t *testing.T) {
 	}
 	doc := decodeJSON(t, out)
 	orgs, _ := doc["organizations"].([]any)
-	if len(orgs) != 5 {
-		t.Errorf("want 5 organizations: %v", doc)
+	if len(orgs) != 6 {
+		t.Errorf("want 6 organizations: %v", doc)
 	}
 }
 
@@ -369,13 +369,14 @@ func TestCachesAreSeparatedByLeague(t *testing.T) {
 	}
 }
 
-func allFiveFeeds() map[model.OrganizationID]string {
+func allSixFeeds() map[model.OrganizationID]string {
 	return map[model.OrganizationID]string{
 		model.OrganizationPremierLeague:    testFeed,
 		model.OrganizationChampionsLeague:  uclTestFeed,
 		model.OrganizationEuropaLeague:     uclTestFeed,
 		model.OrganizationConferenceLeague: uclTestFeed,
 		model.OrganizationSuperLig:         testFeed,
+		model.OrganizationNationsLeague:    testFeed,
 	}
 }
 
@@ -459,7 +460,7 @@ func TestMatchesNoCacheHint(t *testing.T) {
 }
 
 func TestSyncAllDefaults(t *testing.T) {
-	c, out, _ := multiLeagueCLI(t, allFiveFeeds())
+	c, out, _ := multiLeagueCLI(t, allSixFeeds())
 	if code := c.Run([]string{"sync"}); code != 0 {
 		t.Fatalf("bare sync exit=%d", code)
 	}
@@ -467,8 +468,8 @@ func TestSyncAllDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 5 {
-		t.Fatalf("want 5 cache files, got %v", entries)
+	if len(entries) != 6 {
+		t.Fatalf("want 6 cache files, got %v", entries)
 	}
 	if !bytes.Contains(out.Bytes(), []byte("Synced")) {
 		t.Errorf("sync should report per league:\n%s", out.String())
@@ -476,7 +477,7 @@ func TestSyncAllDefaults(t *testing.T) {
 }
 
 func TestSyncAllPartialFailure(t *testing.T) {
-	// Only premier has a feed; the other four leagues fail.
+	// Only premier has a feed; the other five leagues fail.
 	feeds := map[model.OrganizationID]string{model.OrganizationPremierLeague: testFeed}
 	c, _, errBuf := multiLeagueCLI(t, feeds)
 	if code := c.Run([]string{"sync"}); code != 1 {
@@ -501,8 +502,8 @@ func TestSyncAllJSON(t *testing.T) {
 		t.Errorf("sync summary header: %v", doc)
 	}
 	leagues, _ := doc["leagues"].([]any)
-	if len(leagues) != 5 {
-		t.Fatalf("want per-league entries for all 5, got %v", doc)
+	if len(leagues) != 6 {
+		t.Fatalf("want per-league entries for all 6, got %v", doc)
 	}
 }
 
