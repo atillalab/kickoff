@@ -11,13 +11,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/atillalab/kickoff/internal/model"
 )
 
-const DefaultFeedURL = "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard?dates=20260901-20270731&limit=1000"
+const DefaultFeedURL = "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard?limit=1000"
 const DefaultTimeout = 15 * time.Second
 
 type Config struct {
@@ -77,8 +80,12 @@ type event struct {
 	ID           string        `json:"id"`
 	Date         string        `json:"date"`
 	Name         string        `json:"name"`
+	Season       eventSeason   `json:"season"`
 	Status       eventStatus   `json:"status"`
 	Competitions []competition `json:"competitions"`
+}
+type eventSeason struct {
+	Year int `json:"year"`
 }
 type eventStatus struct {
 	Type struct {
@@ -100,25 +107,104 @@ type competitor struct {
 func (a *Adapter) Fetch(ctx context.Context) ([]model.Match, error) {
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.feedURL, nil)
+
+	// ESPN's soccer scoreboard endpoint accepts a single year in `dates`
+	// (for example, `dates=2026`), but rejects date ranges such as
+	// `20260901-20270731` with HTTP 400. Fetch each calendar year in the
+	// configured season and merge the results.
+	years := seasonYears(a.season)
+	all := make([]model.Match, 0)
+	seen := make(map[string]struct{})
+	for _, year := range years {
+		matches, err := a.fetchYear(ctx, year)
+		if err != nil {
+			return nil, err
+		}
+		for _, match := range matches {
+			if _, ok := seen[match.ID]; ok {
+				continue
+			}
+			seen[match.ID] = struct{}{}
+			all = append(all, match)
+		}
+	}
+	if len(all) == 0 {
+		return nil, fmt.Errorf("espn: empty event list")
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].StartTime == nil || all[j].StartTime == nil {
+			return all[i].StartTime != nil
+		}
+		return all[i].StartTime.Before(*all[j].StartTime)
+	})
+	return all, nil
+}
+
+func (a *Adapter) fetchYear(ctx context.Context, year int) ([]model.Match, error) {
+	feedURL, err := url.Parse(a.feedURL)
+	if err != nil {
+		return nil, fmt.Errorf("espn: build request: %w", err)
+	}
+	query := feedURL.Query()
+	query.Set("dates", strconv.Itoa(year))
+	feedURL.RawQuery = query.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("espn: build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("espn: fetch %s: %w", a.feedURL, err)
+		return nil, fmt.Errorf("espn: fetch %s: %w", feedURL.String(), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-		return nil, fmt.Errorf("espn: fetch %s: unexpected status %d: %s", a.feedURL, resp.StatusCode, bytes.TrimSpace(body))
+		return nil, fmt.Errorf("espn: fetch %s: unexpected status %d: %s", feedURL.String(), resp.StatusCode, bytes.TrimSpace(body))
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return nil, fmt.Errorf("espn: read body: %w", err)
 	}
+	var feed response
+	if err := json.Unmarshal(body, &feed); err != nil {
+		return nil, fmt.Errorf("espn: decode JSON: %w", err)
+	}
+	if len(feed.Events) == 0 {
+		// A season year with no published fixtures is a valid partial result;
+		// the other year may still contain the season's events.
+		return nil, nil
+	}
 	return Parse(body, a.organization, a.seasonSlug, a.season)
+}
+
+func seasonYears(season string) []int {
+	parts := strings.SplitN(season, "-", 2)
+	if len(parts) == 2 {
+		start, startErr := strconv.Atoi(parts[0])
+		end, endErr := strconv.Atoi(parts[1])
+		if startErr == nil && endErr == nil && end >= start && end-start <= 10 {
+			years := make([]int, 0, end-start+1)
+			for year := start; year <= end; year++ {
+				years = append(years, year)
+			}
+			return years
+		}
+	}
+	return []int{time.Now().UTC().Year()}
+}
+
+func seasonStartYear(season string) int {
+	parts := strings.SplitN(season, "-", 2)
+	if len(parts) != 2 {
+		return 0
+	}
+	year, err := strconv.Atoi(parts[0])
+	if err != nil || year < 1 {
+		return 0
+	}
+	return year
 }
 
 func Parse(data []byte, org model.OrganizationID, seasonSlug, season string) ([]model.Match, error) {
@@ -129,8 +215,16 @@ func Parse(data []byte, org model.OrganizationID, seasonSlug, season string) ([]
 	if len(feed.Events) == 0 {
 		return nil, fmt.Errorf("espn: empty event list")
 	}
+	expectedYear := seasonStartYear(season)
 	out := make([]model.Match, 0, len(feed.Events))
 	for i, e := range feed.Events {
+		// A calendar-year scoreboard query can include the tail of the
+		// previous Nations League season (for example, March 2026). ESPN
+		// supplies the competition season on each event, so use it when
+		// present and keep fixtures from the configured season only.
+		if expectedYear != 0 && e.Season.Year != 0 && e.Season.Year != expectedYear {
+			continue
+		}
 		if e.ID == "" {
 			return nil, fmt.Errorf("espn: event %d: missing id", i)
 		}

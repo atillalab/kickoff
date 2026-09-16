@@ -34,6 +34,11 @@ default-all); eksik önbellekte stderr hint'i (`run 'kickoff sync ...'`),
 UEFA Uluslar Ligi desteği, ESPN herkese açık JSON adaptörü ve saniyesiz
 ISO-8601 başlangıç zamanlarının ayrıştırılması eklendi.
 
+## Sürüm durumu — 2026-09-16 (v0.4.1)
+
+ESPN scoreboard endpoint'inin reddettiği çok günlük tarih aralığı yerine
+sezon yılları ayrı sorgulanıyor; önceki sezondan taşan maçlar filtreleniyor.
+
 ## 1. GitHub ve proje kurulumu
 
 - [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.

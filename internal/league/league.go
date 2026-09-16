@@ -34,8 +34,10 @@ func Supported() []League {
 			ID:   model.OrganizationNationsLeague,
 			Name: "UEFA Nations League",
 			// ESPN's public scoreboard API exposes the UEFA Nations League
-			// under the uefa.nations slug; no API key is required.
-			FeedURL:    "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard?dates=20260901-20270731&limit=1000",
+			// under the uefa.nations slug; no API key is required. The adapter
+			// adds one season-year `dates` query per request because ESPN
+			// rejects multi-day ranges for this endpoint.
+			FeedURL:    "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard?limit=1000",
 			SeasonSlug: "nations-league-2026",
 			Season:     "2026-2027",
 			Provider:   "espn",

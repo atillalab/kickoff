@@ -34,7 +34,7 @@ brew install kickoff
 Alternatif (Go ile):
 
 ```bash
-go install github.com/atillalab/kickoff/cmd/kickoff@v0.4.0
+go install github.com/atillalab/kickoff/cmd/kickoff@v0.4.1
 ```
 
 ## Kullanım
@@ -102,7 +102,7 @@ alanlarına bakın; ayrıntılar `AGENT.md`).
   `https://fixturedownload.com/feed/json/super-lig-2026`
   (2026/27, 306 maç, 34 tur x 9).
 - UEFA Uluslar Ligi: [ESPN herkese açık scoreboard JSON](https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard)
-  (`uefa.nations`; 2026/27 sezonu için 2026-09-01..2027-07-31 aralığı).
+  (`uefa.nations`; 2026/27 sezonu için yıl bazlı `dates=2026` ve `dates=2027` sorguları).
 Tarih biçimi UTC (`2006-01-02 15:04:05Z`), günlük güncellenir, şema
 önceden haber verilmeden değişebilir. Kullanım: kişisel ve ticari
 olmayan; yeniden dağıtım/yayım için yazılı izin gerekir
