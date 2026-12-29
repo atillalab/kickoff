@@ -39,6 +39,11 @@ ISO-8601 başlangıç zamanlarının ayrıştırılması eklendi.
 ESPN scoreboard endpoint'inin reddettiği çok günlük tarih aralığı yerine
 sezon yılları ayrı sorgulanıyor; önceki sezondan taşan maçlar filtreleniyor.
 
+## Sürüm durumu — 2026-12-29 (v0.5.0)
+
+La Liga desteği eklendi. Fixture Download beslemesindeki `00:00:00Z`
+yer tutucusu artık bilinmeyen başlangıç saati sayılıyor.
+
 ## 1. GitHub ve proje kurulumu
 
 - [x] `atillalab/kickoff` reposunu oluştur; repo ve komut adı çakışmalarını kontrol et.
@@ -125,6 +130,8 @@ sezon yılları ayrı sorgulanıyor; önceki sezondan taşan maçlar filtreleniy
 - [x] UEFA Konferans Ligi'ni aynı yapıyla ekle (`conference-league-2026`, 108 kayıt, lig aşaması, 2026-10-15..2026-12-17).
 - [x] Süper Lig'i aynı yapıyla ekle (`super-lig-2026`, 306 kayıt, 34 tur x 9, 2026-08-14..2027-05-22).
 - [x] UEFA Uluslar Ligi'ni ekle (`nations-league`, ESPN'in herkese açık `uefa.nations` scoreboard JSON kaynağı; 2026/27 sezonu).
+- [x] La Liga'yı ekle (`la-liga-2026`, 380 kayıt, 38 tur x 10, 2026-08-15..2027-05-30); `00:00:00Z` yer tutucusunu bilinmeyen saat say.
+- [ ] Saati belli olmayan maçların yaklaşık tarihini ayrı alanda tut ve göster.
 
 ## Daha sonra
 

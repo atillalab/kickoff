@@ -79,6 +79,16 @@ func Supported() []League {
 			Season:     "2026-2027",
 		},
 		{
+			ID:   model.OrganizationLaLiga,
+			Name: "La Liga",
+			// Verified 2026-12-29: 380 records, 38 rounds x 10,
+			// 2026-08-15..2027-05-30, all Group null. 188 later rounds
+			// carry a 00:00:00Z placeholder until kickoffs are set.
+			FeedURL:    "https://fixturedownload.com/feed/json/la-liga-2026",
+			SeasonSlug: "la-liga-2026",
+			Season:     "2026-2027",
+		},
+		{
 			ID:         model.OrganizationPremierLeague,
 			Name:       "Premier League",
 			FeedURL:    "https://fixturedownload.com/feed/json/epl-2026",

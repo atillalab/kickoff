@@ -26,6 +26,8 @@ const (
 	OrganizationSuperLig OrganizationID = "super-lig"
 	// OrganizationNationsLeague is the UEFA Nations League.
 	OrganizationNationsLeague OrganizationID = "nations-league"
+	// OrganizationLaLiga is the Spanish La Liga.
+	OrganizationLaLiga OrganizationID = "la-liga"
 
 	// DefaultOrganization is the fallback for the few commands that
 	// still default to one league (calendar); matches/next/sync
@@ -55,6 +57,7 @@ func SupportedOrganizations() []Organization {
 		{ID: OrganizationConferenceLeague, Name: "UEFA Conference League", DefaultTimezone: DefaultTimezone},
 		{ID: OrganizationSuperLig, Name: "Süper Lig", DefaultTimezone: DefaultTimezone},
 		{ID: OrganizationNationsLeague, Name: "UEFA Nations League", DefaultTimezone: DefaultTimezone},
+		{ID: OrganizationLaLiga, Name: "La Liga", DefaultTimezone: DefaultTimezone},
 	}
 }
 

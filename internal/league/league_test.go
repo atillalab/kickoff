@@ -8,8 +8,8 @@ import (
 
 func TestSupportedHasAllLeagues(t *testing.T) {
 	ls := Supported()
-	if len(ls) != 6 {
-		t.Fatalf("got %d leagues, want 6", len(ls))
+	if len(ls) != 7 {
+		t.Fatalf("got %d leagues, want 7", len(ls))
 	}
 	nl, err := ByID(model.OrganizationNationsLeague)
 	if err != nil {
@@ -65,10 +65,20 @@ func TestSupportedHasAllLeagues(t *testing.T) {
 	if sl.FeedURL != "https://fixturedownload.com/feed/json/super-lig-2026" {
 		t.Errorf("Süper Lig feed: %q", sl.FeedURL)
 	}
+	ll, err := ByID(model.OrganizationLaLiga)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ll.Name != "La Liga" || ll.SeasonSlug != "la-liga-2026" || ll.Season != "2026-2027" {
+		t.Errorf("unexpected La Liga config: %+v", ll)
+	}
+	if ll.FeedURL != "https://fixturedownload.com/feed/json/la-liga-2026" {
+		t.Errorf("La Liga feed: %q", ll.FeedURL)
+	}
 }
 
 func TestByIDRejectsUnknown(t *testing.T) {
-	if _, err := ByID("la-liga"); err == nil {
+	if _, err := ByID("serie-a"); err == nil {
 		t.Error("expected usage error for unknown league")
 	}
 }

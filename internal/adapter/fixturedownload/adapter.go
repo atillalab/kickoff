@@ -17,6 +17,8 @@
 //     "AwayTeam":"Galatasaray","Group":null,
 //     "HomeTeamScore":null,"AwayTeamScore":null,"Winner":""}
 //   - DateUtc layout is "2006-01-02 15:04:05Z" (always UTC).
+//   - DateUtc at exactly 00:00:00Z means the kickoff is not set yet
+//     (seen in la-liga-2026, 2026-12-29); mapped to a nil StartTime.
 //   - Scores null + Winner "" means not yet played.
 //   - Site notes: not live (updated ~daily), schema may change
 //     without notice.
@@ -224,8 +226,11 @@ func convert(r record, org model.OrganizationID, seasonSlug, season string) (mod
 		if err != nil {
 			return model.Match{}, fmt.Errorf("invalid DateUtc %q", r.DateUtc)
 		}
-		utc := t.UTC()
-		m.StartTime = &utc
+		// Exact midnight UTC is the feed's placeholder for "kickoff not
+		// set yet"; keep StartTime nil instead of reporting a false time.
+		if utc := t.UTC(); utc.Hour() != 0 || utc.Minute() != 0 || utc.Second() != 0 {
+			m.StartTime = &utc
+		}
 	}
 	// Status derivation from observed fields only:
 	// scores present => completed; otherwise scheduled when a time

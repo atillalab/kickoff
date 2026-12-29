@@ -5,7 +5,7 @@ Farklı kaynaklardan futbol fikstürlerini toplayan, CLI ve AI agent’larla sor
 ## Durum
 
 `v0.1.0` çalışır durumda: Premier League, UEFA Şampiyonlar Ligi,
-UEFA Avrupa Ligi, UEFA Konferans Ligi, Süper Lig ve UEFA Uluslar Ligi
+UEFA Avrupa Ligi, UEFA Konferans Ligi, Süper Lig, La Liga ve UEFA Uluslar Ligi
 (Fixture Download ve ESPN herkese açık JSON), organizasyon/sezon bazında
 yerel JSON önbelleği, `sync`/`matches`/`next`/`leagues` komutları,
 tablo ve `--json` çıktıları.
@@ -34,7 +34,7 @@ brew install kickoff
 Alternatif (Go ile):
 
 ```bash
-go install github.com/atillalab/kickoff/cmd/kickoff@v0.4.1
+go install github.com/atillalab/kickoff/cmd/kickoff@v0.5.0
 ```
 
 ## Kullanım
@@ -56,7 +56,8 @@ kickoff leagues
 
 Her ligin önbelleği ayrı dosyadadır (`epl-2026.json`,
 `champions-league-2026.json`, `europa-league-2026.json`,
-`conference-league-2026.json`, `super-lig-2026.json`); bayraksız
+`conference-league-2026.json`, `super-lig-2026.json`,
+`la-liga-2026.json`); bayraksız
 `kickoff sync` hepsini günceller, `--league` tek lige indirir.
 Uluslar Ligi önbelleği `nations-league-2026.json` olarak tutulur.
 Bayraksız `matches`/`next` tüm ligleri birleştirir; önbelleği olmayan
@@ -101,6 +102,11 @@ alanlarına bakın; ayrıntılar `AGENT.md`).
 - Süper Lig:
   `https://fixturedownload.com/feed/json/super-lig-2026`
   (2026/27, 306 maç, 34 tur x 9).
+- La Liga:
+  `https://fixturedownload.com/feed/json/la-liga-2026`
+  (2026/27, 380 maç, 38 tur x 10). Saati açıklanmamış maçlar beslemede
+  `00:00:00Z` ile gelir; `kickoff` bunları saati bilinmeyen maç sayar ve
+  saat açıklanana kadar `matches`, `next` ve `calendar` çıktılarında göstermez.
 - UEFA Uluslar Ligi: [ESPN herkese açık scoreboard JSON](https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.nations/scoreboard)
   (`uefa.nations`; 2026/27 sezonu için yıl bazlı `dates=2026` ve `dates=2027` sorguları).
 Tarih biçimi UTC (`2006-01-02 15:04:05Z`), günlük güncellenir, şema

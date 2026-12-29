@@ -115,6 +115,10 @@ kickoff next --team Arsenal --json
   have no explicit flag upstream; reschedules appear as changed `startTime`
   under a stable `id`. Champions League, Europa League and Conference
   League feeds cover the league phase only (no qualifiers or knockout ties).
+  La Liga rounds whose kickoff is not announced yet arrive as `00:00:00Z`
+  and are stored without `startTime`, so `matches` and `next` omit them
+  until the source sets a time. An empty `next` for a La Liga team can
+  therefore mean "time not announced", not "no fixture left".
   UEFA Nations League fixtures are fetched from ESPN's public `uefa.nations`
   scoreboard JSON endpoint, one season year at a time because the endpoint
   rejects multi-day date ranges, and use ESPN event IDs as source IDs.
